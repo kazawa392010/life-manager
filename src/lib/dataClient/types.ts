@@ -34,8 +34,8 @@ export interface DataClient {
    * real Supabase project (see netlify/functions/README.md). */
   getAccessToken(): Promise<string | null>;
   signInOrCreateLocalProfile(displayName: string, email?: string): Promise<AuthUser>;
-  signInWithPassword(email: string, password: string): Promise<AuthUser>;
-  signUpWithPassword(email: string, password: string, displayName: string): Promise<AuthUser>;
+  signInWithPassword(username: string, password: string): Promise<AuthUser>;
+  signUpWithPassword(username: string, password: string, displayName: string): Promise<AuthUser>;
   signOut(): Promise<void>;
 
   // --- Preferences ------------------------------------------------------

@@ -1,0 +1,6 @@
+project_id = "life-manager"
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = false

@@ -53,7 +53,7 @@ export default function SettingsPage() {
       <header>
         <h1 className="page-title">Cài đặt</h1>
         <p className="text-sm text-muted">
-          {user?.displayName} {user?.email ? `· ${user.email}` : ''}
+          {user?.displayName}
         </p>
       </header>
 

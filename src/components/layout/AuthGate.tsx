@@ -81,9 +81,8 @@ function LocalDemoAuthScreen() {
 function SupabaseAuthScreen() {
   const { dataClient, reloadUser } = useApp();
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [displayName, setDisplayName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -93,9 +92,9 @@ function SupabaseAuthScreen() {
     setError(null);
     try {
       if (mode === 'signin') {
-        await dataClient.signInWithPassword(email, password);
+        await dataClient.signInWithPassword(username, password);
       } else {
-        await dataClient.signUpWithPassword(email, password, displayName);
+        await dataClient.signUpWithPassword(username, password, username);
       }
       await reloadUser();
     } catch (err) {
@@ -127,21 +126,14 @@ function SupabaseAuthScreen() {
           </button>
         </div>
         <form onSubmit={handleSubmit} className="space-y-3">
-          {mode === 'signup' && (
-            <input
-              className="input"
-              placeholder="Tên hiển thị"
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              required
-            />
-          )}
           <input
             className="input"
-            type="email"
-            placeholder="Email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            placeholder="Tên đăng nhập"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            autoComplete="username"
+            pattern="[A-Za-z0-9_.-]+"
+            title="Tên đăng nhập chỉ gồm chữ, số, dấu chấm, dấu gạch dưới hoặc dấu gạch ngang"
             required
           />
           <input
@@ -150,6 +142,7 @@ function SupabaseAuthScreen() {
             placeholder="Mật khẩu"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
             required
             minLength={6}
           />

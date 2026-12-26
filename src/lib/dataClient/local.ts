@@ -148,7 +148,7 @@ export class LocalDataClient implements DataClient {
 
   async signInWithPassword(): Promise<AuthUser> {
     throw new Error(
-      'Chế độ demo (chưa kết nối Supabase) không hỗ trợ đăng nhập bằng email/mật khẩu. Hãy dùng "Tiếp tục ở chế độ demo" hoặc cấu hình Supabase trong .env.local.',
+      'Chế độ demo (chưa kết nối Supabase) không hỗ trợ đăng nhập bằng tên đăng nhập/mật khẩu. Hãy dùng "Tiếp tục ở chế độ demo" hoặc cấu hình Supabase trong .env.local.',
     );
   }
 

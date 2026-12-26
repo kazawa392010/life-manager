@@ -136,6 +136,9 @@ ràng (không có bước nào trong `npm run build` nuốt lỗi âm thầm).
   xác nhận dữ liệu còn (chứng tỏ đã lưu Supabase thật, không phải demo).
 - Trong Supabase Dashboard → **Table Editor**, xác nhận dữ liệu xuất hiện
   đúng trong bảng tương ứng.
+- Khi dùng Supabase CLI, `supabase/config.toml` đã tắt xác nhận email cho tài
+  khoản đăng ký. Nếu quản lý dự án từ Dashboard, vào **Authentication → Providers
+  → Email** và tắt **Confirm email**.
 - Nếu đã cấu hình `GROQ_API_KEY`: vào **Trợ lý AI**, gửi một tin nhắn bất kỳ,
   xác nhận có trả lời (không phải lỗi 501 "chưa cấu hình"). Thử một gợi ý
   nhanh ("Lập lịch hôm nay") → xác nhận các action đề xuất hiện ra và chỉ
@@ -148,4 +151,4 @@ ràng (không có bước nào trong `npm run build` nuốt lỗi âm thầm).
 | Vẫn thấy banner "chế độ demo" sau khi deploy | Biến `VITE_SUPABASE_URL`/`VITE_SUPABASE_PUBLISHABLE_KEY` chưa được set đúng, hoặc chưa trigger deploy lại sau khi thêm biến |
 | Lỗi "RPC ensure_task_occurrences" | Chưa chạy `0001_init.sql`, hoặc chạy chưa hết (kiểm tra SQL Editor có báo lỗi giữa chừng không) |
 | Tải ảnh thất bại | Bucket chưa tạo (bước 6), hoặc RLS storage policy chưa áp dụng (bước 5.3) |
-| Đăng nhập báo lỗi "Email hoặc mật khẩu không đúng" dù chắc chắn đúng | Có thể tài khoản chưa xác nhận email — tùy cấu hình Supabase Auth (mặc định yêu cầu xác nhận email) |
+| Đăng nhập báo lỗi "Tên đăng nhập hoặc mật khẩu không đúng" dù chắc chắn đúng | Kiểm tra tên đăng nhập đã được đăng ký và mật khẩu chính xác |

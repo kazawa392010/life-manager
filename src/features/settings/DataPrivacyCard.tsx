@@ -82,7 +82,7 @@ export function DataPrivacyCard() {
           </p>
           {isSupabaseConfigured && (
             <p className="text-xs text-muted">
-              Lưu ý: tài khoản đăng nhập (email) của bạn vẫn tồn tại, nhưng sẽ không còn dữ liệu nào gắn với nó.
+              Lưu ý: tài khoản đăng nhập của bạn vẫn tồn tại, nhưng sẽ không còn dữ liệu nào gắn với tài khoản đó.
             </p>
           )}
           <p className="text-xs text-muted">

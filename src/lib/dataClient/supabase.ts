@@ -42,6 +42,21 @@ const EVIDENCE_BUCKET = 'task-evidence';
 const MOTIVATION_BUCKET = 'motivation-images';
 const CUSTOM_BG_BUCKET = 'custom-backgrounds';
 
+const INTERNAL_AUTH_DOMAIN = 'life-manager.local';
+
+export function normalizeUsername(username: string): string {
+  return username.trim().toLowerCase();
+}
+
+export function usernameToAuthEmail(username: string): string {
+  const normalized = normalizeUsername(username);
+  if (!normalized) throw new Error('Vui lòng nhập tên đăng nhập.');
+  if (!/^[a-z0-9_.-]+$/.test(normalized)) {
+    throw new Error('Tên đăng nhập chỉ gồm chữ, số, dấu chấm, dấu gạch dưới hoặc dấu gạch ngang.');
+  }
+  return `${normalized}@${INTERNAL_AUTH_DOMAIN}`;
+}
+
 export function createSupabaseClient(url: string, anonKey: string): SupabaseClient {
   return createClient(url, anonKey, {
     auth: { persistSession: true, autoRefreshToken: true },
@@ -67,10 +82,13 @@ export class SupabaseDataClient implements DataClient {
     } = await this.db.auth.getUser();
     if (!user) return null;
     const { data: profile } = await this.db.from('profiles').select('*').eq('id', user.id).maybeSingle();
+    const username = typeof user.user_metadata?.username === 'string'
+      ? user.user_metadata.username
+      : null;
     return {
       id: user.id,
-      email: user.email ?? null,
-      displayName: profile?.display_name ?? user.email ?? 'Bạn',
+      email: null,
+      displayName: profile?.display_name ?? username ?? 'Bạn',
       createdAt: user.created_at ?? nowISO(),
     };
   }
@@ -81,19 +99,32 @@ export class SupabaseDataClient implements DataClient {
   }
 
   async signInOrCreateLocalProfile(): Promise<AuthUser> {
-    throw new Error('Supabase đã được cấu hình — vui lòng đăng nhập bằng email/mật khẩu thay vì chế độ demo.');
+    throw new Error('Supabase đã được cấu hình — vui lòng đăng nhập bằng tên đăng nhập/mật khẩu thay vì chế độ demo.');
   }
 
-  async signInWithPassword(email: string, password: string): Promise<AuthUser> {
-    const { error } = await this.db.auth.signInWithPassword({ email, password });
+  async signInWithPassword(username: string, password: string): Promise<AuthUser> {
+    const { error } = await this.db.auth.signInWithPassword({
+      email: usernameToAuthEmail(username),
+      password,
+    });
     if (error) throw new Error(mapAuthError(error.message));
     const user = await this.getCurrentUser();
     if (!user) throw new Error('Đăng nhập thất bại.');
     return user;
   }
 
-  async signUpWithPassword(email: string, password: string, displayName: string): Promise<AuthUser> {
-    const { data, error } = await this.db.auth.signUp({ email, password });
+  async signUpWithPassword(username: string, password: string, displayName: string): Promise<AuthUser> {
+    const normalizedUsername = normalizeUsername(username);
+    const { data, error } = await this.db.auth.signUp({
+      email: usernameToAuthEmail(normalizedUsername),
+      password,
+      options: {
+        data: {
+          username: normalizedUsername,
+          display_name: displayName,
+        },
+      },
+    });
     if (error) throw new Error(mapAuthError(error.message));
     if (data.user) {
       await this.db.from('profiles').upsert({ id: data.user.id, display_name: displayName, created_at: nowISO() });
@@ -807,8 +838,8 @@ function sanitizeFileName(name: string): string {
 }
 
 function mapAuthError(message: string): string {
-  if (/invalid login credentials/i.test(message)) return 'Email hoặc mật khẩu không đúng.';
-  if (/already registered/i.test(message)) return 'Email này đã được đăng ký.';
+  if (/invalid login credentials/i.test(message)) return 'Tên đăng nhập hoặc mật khẩu không đúng.';
+  if (/already registered/i.test(message)) return 'Tên đăng nhập này đã được đăng ký.';
   if (/rate limit/i.test(message)) return 'Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút.';
   return message;
 }
