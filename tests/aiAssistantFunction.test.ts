@@ -7,7 +7,7 @@ vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({ auth: { getUser: getUserMock } }),
 }));
 
-import { __resetAiAssistantRateLimitForTests, handler } from '../netlify/functions/ai-assistant';
+import { __resetAiAssistantRateLimitForTests, classifyRequestComplexity, handler } from '../netlify/functions/ai-assistant';
 
 const VALID_CONTEXT = {
   today: '2026-12-19',
@@ -130,21 +130,78 @@ describe('ai-assistant handler — happy path', () => {
     expect(JSON.parse(res.body).reply).toBe('ok');
   });
 
-  it('falls back to GROQ_FALLBACK_MODEL on a 429 from the primary model, and reports which model answered', async () => {
-    process.env.GROQ_MODEL = 'primary-model';
-    process.env.GROQ_FALLBACK_MODEL = 'fallback-model';
+  it('routes ordinary chat to 20B with low reasoning and a small output budget', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(groqResponse(200, JSON.stringify({ reply: 'Chào bạn!', actions: [] })));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const res = await handler(event({ message: 'Chào bạn, hôm nay nên bắt đầu thế nào?', context: VALID_CONTEXT }));
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body).modelUsed).toBe('openai/gpt-oss-20b');
+    const request = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(request.model).toBe('openai/gpt-oss-20b');
+    expect(request.reasoning_effort).toBe('low');
+    expect(request.max_completion_tokens).toBe(640);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('routes clearly complex read-only analysis to 120B', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(groqResponse(200, JSON.stringify({ reply: 'Phân tích...', actions: [] })));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const message = 'Phân tích chuyên sâu toàn diện các nguyên nhân, hệ quả và rủi ro của cách phân bổ thời gian hiện tại.';
+    const res = await handler(event({ message, context: VALID_CONTEXT }));
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body).modelUsed).toBe('openai/gpt-oss-120b');
+    const request = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(request.reasoning_effort).toBe('medium');
+    expect(request.max_completion_tokens).toBe(1800);
+  });
+
+  it('keeps every data-changing request on 20B, even when it asks for detailed planning', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(groqResponse(200, JSON.stringify({ reply: 'Đây là nhóm đầu tiên.', actions: [] })));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const message = 'Hãy lập lịch chi tiết cho cả tuần, cân đối ưu tiên, chi phí thời gian và tối ưu các mục tiêu.';
+    const res = await handler(event({ message, context: VALID_CONTEXT }));
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body).modelUsed).toBe('openai/gpt-oss-20b');
+    const request = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(request.model).toBe('openai/gpt-oss-20b');
+    expect(request.max_completion_tokens).toBe(1200);
+  });
+
+  it('does not escalate ordinary chat to 120B when 20B is rate limited', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(groqResponse(429));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const res = await handler(event({ message: 'Chào bạn', context: VALID_CONTEXT }));
+    expect(res.statusCode).toBe(429);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).model).toBe('openai/gpt-oss-20b');
+  });
+
+  it('falls back from 120B to 20B only for a complex request', async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(groqResponse(429))
       .mockResolvedValueOnce(groqResponse(200, JSON.stringify({ reply: 'ok', actions: [] })));
     vi.stubGlobal('fetch', fetchMock);
 
-    const res = await handler(event({ message: 'hi', context: VALID_CONTEXT }));
+    const message = 'Phân tích chuyên sâu toàn diện các nguyên nhân, hệ quả và rủi ro của kế hoạch hiện tại.';
+    const res = await handler(event({ message, context: VALID_CONTEXT }));
     expect(res.statusCode).toBe(200);
-    expect(JSON.parse(res.body).modelUsed).toBe('fallback-model');
+    expect(JSON.parse(res.body).modelUsed).toBe('openai/gpt-oss-20b');
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body).model).toBe('primary-model');
-    expect(JSON.parse(fetchMock.mock.calls[1][1].body).model).toBe('fallback-model');
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).model).toBe('openai/gpt-oss-120b');
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).model).toBe('openai/gpt-oss-20b');
+  });
+
+  it('classifies CRUD and schedule requests as 20B actions', () => {
+    expect(classifyRequestComplexity('Hãy tạo ba công việc cho hôm nay.')).toEqual({
+      isComplex: false,
+      isActionRequest: true,
+    });
+    expect(classifyRequestComplexity('Lập lịch chi tiết tuần này và tối ưu thời gian.').isComplex).toBe(false);
   });
 
   it('returns 500 with a clear message when GROQ_API_KEY is rejected by Groq (401)', async () => {
