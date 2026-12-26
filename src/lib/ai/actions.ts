@@ -13,7 +13,7 @@
 //
 // The model's output is NEVER trusted as-is: `validateAiAction` is the only
 // way a raw object coming back from Groq is allowed to become an `AiAction`
-// the rest of the app can act on. Anything that fails validation is turned
+// the rest of the app can apply. Anything that fails validation is turned
 // into an `AiActionRejection` and is never executed.
 // ===========================================================================
 
