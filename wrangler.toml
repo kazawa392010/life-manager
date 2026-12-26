@@ -1,0 +1,4 @@
+name = "life-manager"
+pages_build_output_dir = "./dist"
+compatibility_date = "2026-12-26"
+compatibility_flags = ["nodejs_compat"]
