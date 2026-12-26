@@ -27,21 +27,62 @@ import { validateAiActionList } from '../../src/lib/ai/actions';
 import { buildSystemPrompt } from '../../src/lib/ai/prompt';
 import type { AiContextSnapshot } from '../../src/lib/ai/context';
 
-/** Verified against https://console.groq.com/docs/models and
- * https://console.groq.com/docs/deprecations on 2026-12-19. At that date,
- * Groq had retired llama-3.3-70b-versatile and llama-3.1-8b-instant
- * (shutdown 2026-08-16) in favor of the openai/gpt-oss family. Re-verify
- * before changing these — Groq's lineup changes often, which is exactly why
- * GROQ_MODEL / GROQ_FALLBACK_MODEL below always override these if set. */
-const DEFAULT_MODEL = 'openai/gpt-oss-120b';
-const DEFAULT_FALLBACK_MODEL = 'openai/gpt-oss-20b';
+/**
+ * Cheap-by-default routing:
+ * - GPT-OSS 20B handles normal chat and every data-changing proposal.
+ * - GPT-OSS 120B is reserved for clearly complex, read-only reasoning.
+ * The local classifier adds no extra model call or token cost.
+ */
+const DEFAULT_MODEL = 'openai/gpt-oss-20b';
+const DEFAULT_COMPLEX_MODEL = 'openai/gpt-oss-120b';
+const MAX_ACTIONS_PER_RESPONSE = 5;
+const CHAT_MAX_COMPLETION_TOKENS = 640;
+const ACTION_MAX_COMPLETION_TOKENS = 1200;
+const COMPLEX_MAX_COMPLETION_TOKENS = 1800;
 
 const GROQ_CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions';
 
+const ACTION_INTENT_PATTERN =
+  /\b(tạo|thêm|sửa|cập nhật|xóa|xoá|dời|chuyển|hoàn thành|đánh dấu|lập lịch|chia nhỏ|chia mục tiêu|lưu|thực hiện|thiết lập|đặt lịch|create|add|update|delete|remove|schedule|reschedule|mark as done)\b/i;
+
+const STRONG_COMPLEXITY_PATTERNS = [
+  /phân tích\s+(?:chuyên sâu|toàn diện|đa chiều)/i,
+  /thiết kế\s+(?:kiến trúc|giải pháp|hệ thống)/i,
+  /đánh giá\s+(?:toàn diện|đa chiều|rủi ro)/i,
+  /so sánh.{0,120}(?:ưu điểm|nhược điểm|chi phí|rủi ro|hiệu quả|tác động)/i,
+  /xây dựng\s+(?:chiến lược|lộ trình|kiến trúc)/i,
+  /giải pháp\s+(?:tổng thể|toàn diện)/i,
+  /(?:bài toán|vấn đề)\s+phức tạp/i,
+];
+
+const COMPLEXITY_MARKERS = [
+  'nguyên nhân', 'hệ quả', 'tác động', 'rủi ro', 'ưu điểm',
+  'nhược điểm', 'chi phí', 'trade-off', 'tối ưu', 'chiến lược',
+  'kiến trúc', 'lộ trình', 'nhiều yếu tố', 'nhiều điều kiện',
+  'nếu', 'ngược lại', 'trong khi',
+];
+
+/** CRUD/schedule requests always stay on 20B, even if the wording is long. */
+export function classifyRequestComplexity(message: string): {
+  isComplex: boolean;
+  isActionRequest: boolean;
+} {
+  const normalized = message.toLocaleLowerCase('vi').trim();
+  const isActionRequest = ACTION_INTENT_PATTERN.test(normalized);
+  const hasStrongComplexitySignal = STRONG_COMPLEXITY_PATTERNS.some((pattern) => pattern.test(normalized));
+  const markerCount = COMPLEXITY_MARKERS.filter((marker) => normalized.includes(marker)).length;
+  const hasMultiFactorReasoning = normalized.length >= 260 && markerCount >= 2;
+
+  return {
+    isComplex: !isActionRequest && (hasStrongComplexitySignal || hasMultiFactorReasoning),
+    isActionRequest,
+  };
+}
+
 const MAX_MESSAGE_LENGTH = 4000;
-const MAX_HISTORY_MESSAGES = 12;
-const MAX_HISTORY_MESSAGE_LENGTH = 4000;
-const MAX_CONTEXT_JSON_BYTES = 80_000; // keeps the prompt (and Groq token usage) bounded
+const MAX_HISTORY_MESSAGES = 6;
+const MAX_HISTORY_MESSAGE_LENGTH = 1200;
+const MAX_CONTEXT_JSON_BYTES = 32_000; // tighter ceiling for input tokens
 
 interface NetlifyEvent {
   httpMethod: string;
@@ -178,7 +219,14 @@ export function __resetAiAssistantRateLimitForTests(): void {
   rateLimitLog.clear();
 }
 
-async function callGroq(model: string, systemPrompt: string, history: ChatHistoryMessage[], message: string, apiKey: string) {
+async function callGroq(
+  model: string,
+  systemPrompt: string,
+  history: ChatHistoryMessage[],
+  message: string,
+  apiKey: string,
+  options: { reasoningEffort: 'low' | 'medium'; maxCompletionTokens: number },
+) {
   return fetch(GROQ_CHAT_URL, {
     method: 'POST',
     headers: {
@@ -187,7 +235,10 @@ async function callGroq(model: string, systemPrompt: string, history: ChatHistor
     },
     body: JSON.stringify({
       model,
-      temperature: 0.4,
+      temperature: 0.3,
+      reasoning_effort: options.reasoningEffort,
+      reasoning_format: 'hidden',
+      max_completion_tokens: options.maxCompletionTokens,
       response_format: { type: 'json_object' },
       messages: [
         { role: 'system', content: systemPrompt },
@@ -245,16 +296,36 @@ export async function handler(event: NetlifyEvent) {
   const history = sanitizeHistory(body.history);
   const systemPrompt = buildSystemPrompt(body.context as AiContextSnapshot);
 
-  const primaryModel = process.env.GROQ_MODEL || DEFAULT_MODEL;
-  const fallbackModel = process.env.GROQ_FALLBACK_MODEL || DEFAULT_FALLBACK_MODEL;
+  const route = classifyRequestComplexity(message);
+  const standardModel = process.env.GROQ_MODEL || DEFAULT_MODEL;
+  const complexModel = process.env.GROQ_COMPLEX_MODEL || DEFAULT_COMPLEX_MODEL;
+  const primaryModel = route.isComplex ? complexModel : standardModel;
+  // A simple/action request never escalates to 120B just because 20B is busy.
+  // A complex read-only request may fall back to the cheaper standard model.
+  const fallbackModel = route.isComplex ? standardModel : null;
+  const requestOptions = {
+    reasoningEffort: route.isComplex ? ('medium' as const) : ('low' as const),
+    maxCompletionTokens: route.isComplex
+      ? COMPLEX_MAX_COMPLETION_TOKENS
+      : route.isActionRequest
+        ? ACTION_MAX_COMPLETION_TOKENS
+        : CHAT_MAX_COMPLETION_TOKENS,
+  };
 
   let response: Response;
   let modelUsed = primaryModel;
   try {
-    response = await callGroq(primaryModel, systemPrompt, history, message, apiKey);
-    if ((response.status === 429 || response.status >= 500) && fallbackModel !== primaryModel) {
+    response = await callGroq(primaryModel, systemPrompt, history, message, apiKey, requestOptions);
+    if (
+      (response.status === 429 || response.status >= 500) &&
+      fallbackModel &&
+      fallbackModel !== primaryModel
+    ) {
       modelUsed = fallbackModel;
-      response = await callGroq(fallbackModel, systemPrompt, history, message, apiKey);
+      response = await callGroq(fallbackModel, systemPrompt, history, message, apiKey, {
+        reasoningEffort: 'low',
+        maxCompletionTokens: ACTION_MAX_COMPLETION_TOKENS,
+      });
     }
   } catch {
     return errorResponse(502, 'Không thể kết nối tới Groq API lúc này. Vui lòng thử lại sau.');
@@ -266,7 +337,7 @@ export async function handler(event: NetlifyEvent) {
       return errorResponse(500, 'GROQ_API_KEY không hợp lệ. Vui lòng kiểm tra lại cấu hình trên Netlify.');
     }
     if (response.status === 429) {
-      return errorResponse(429, 'Groq API đang quá tải (đã thử cả model dự phòng). Vui lòng thử lại sau ít phút.');
+      return errorResponse(429, 'Groq API đang giới hạn yêu cầu cho model đã chọn. Vui lòng thử lại sau ít phút.');
     }
     return errorResponse(502, `Groq API trả lỗi (${response.status}): ${detail.slice(0, 300) || 'không rõ nguyên nhân'}`);
   }
@@ -292,7 +363,7 @@ export async function handler(event: NetlifyEvent) {
   }
 
   const reply = typeof parsed.reply === 'string' && parsed.reply.trim() ? parsed.reply.trim() : '(AI không trả lời nội dung văn bản.)';
-  const { actions, rejections } = validateAiActionList(parsed.actions);
+  const { actions, rejections } = validateAiActionList(parsed.actions, MAX_ACTIONS_PER_RESPONSE);
 
   return json(200, { reply, actions, rejectedActions: rejections, modelUsed });
 }
