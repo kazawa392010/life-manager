@@ -11,7 +11,8 @@ import { addDaysISO, DEFAULT_TIMEZONE, nowISO, todayISODate } from '../../lib/da
 import { newId } from '../../lib/id';
 import type { AiAction, AiChatMessage } from '../../types';
 
-const MAX_HISTORY_SENT = 12;
+const MAX_HISTORY_SENT = 6;
+const MAX_HISTORY_MESSAGE_LENGTH = 1000;
 
 export function useAssistant() {
   const { dataClient, user, preferences } = useApp();
@@ -63,7 +64,12 @@ export function useAssistant() {
           body: JSON.stringify({
             message: text,
             context: buildContext(),
-            history: historyBase.slice(-MAX_HISTORY_SENT).map((m) => ({ role: m.role, content: m.content })),
+            // The current message is already sent separately as "message".
+            // Send only the last 6 prior messages (3 exchanges), trimmed.
+            history: messages.slice(-MAX_HISTORY_SENT).map((m) => ({
+              role: m.role,
+              content: m.content.slice(-MAX_HISTORY_MESSAGE_LENGTH),
+            })),
           }),
         });
 
