@@ -8,8 +8,6 @@ export function ActionCard({
 }: {
   action: AiAction;
   result?: AiActionResult;
-  // Kept optional so existing callers do not need a separate migration.
-  onApply?: () => Promise<void>;
 }) {
   const description = describeActionPayload(action);
 
