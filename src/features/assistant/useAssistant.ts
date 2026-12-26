@@ -66,10 +66,30 @@ export function useAssistant() {
             context: buildContext(),
             // The current message is already sent separately as "message".
             // Send only the last 6 prior messages (3 exchanges), trimmed.
-            history: messages.slice(-MAX_HISTORY_SENT).map((m) => ({
-              role: m.role,
-              content: m.content.slice(-MAX_HISTORY_MESSAGE_LENGTH),
-            })),
+            history: messages.slice(-MAX_HISTORY_SENT).map((m) => {
+              const priorActions = m.role === 'assistant'
+                ? (m.actions ?? []).map((action, index) => {
+                    const payload = action.payload as Record<string, unknown>;
+                    const taskTitles = Array.isArray(payload.tasks)
+                      ? payload.tasks.flatMap((item) => {
+                          if (typeof item !== 'object' || item === null) return [];
+                          const title = (item as Record<string, unknown>).title;
+                          return typeof title === 'string' ? [title] : [];
+                        }).join(', ')
+                      : '';
+                    const detail = typeof payload.title === 'string'
+                      ? payload.title
+                      : taskTitles || (typeof payload.goalId === 'string' ? payload.goalId : action.summary);
+                    const status = m.actionResults?.[index]?.status === 'applied' ? 'đã áp dụng' : 'đã đề xuất';
+                    return `[${status}] ${action.type}: ${detail}`;
+                  }).join('; ')
+                : '';
+              const content = priorActions ? `${m.content}\n${priorActions}` : m.content;
+              return {
+                role: m.role,
+                content: content.slice(-MAX_HISTORY_MESSAGE_LENGTH),
+              };
+            }),
           }),
         });
 
