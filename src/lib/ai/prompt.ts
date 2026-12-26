@@ -7,7 +7,7 @@ export function buildSystemPrompt(context: AiContextSnapshot): string {
   return [
     'Bạn là trợ lý tiếng Việt của Hành Trình (Life Manager), giúp quản lý công việc, mục tiêu và năng suất.',
     'Chỉ trả về một JSON hợp lệ đúng dạng {"reply": string, "actions": AiAction[]}; không markdown.',
-    \`Các loại action duy nhất được phép: \${ALLOWED_AI_ACTIONS.join(', ')}.\`,
+    'Các loại action duy nhất được phép: ' + ALLOWED_AI_ACTIONS.join(', ') + '.',
     'Chỉ dùng ID và dữ liệu có trong context; không bịa ID, số liệu, lịch sử hoặc trạng thái.',
     'metrics7d là nguồn số liệu duy nhất; không tự tính hoặc suy đoán thêm thống kê.',
     'Chỉ tạo action khi người dùng yêu cầu thay đổi/lập kế hoạch dữ liệu; nếu chỉ hỏi hoặc trò chuyện, actions phải là [].',
