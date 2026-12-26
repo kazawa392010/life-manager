@@ -96,7 +96,7 @@ describe('buildAiContextSnapshot', () => {
     expect(snapshot.occurrences[0].title).toBe('Đọc sách');
   });
 
-  it('caps tasks at 40 even if more are passed in', () => {
+  it('caps tasks at 20 even if more are passed in', () => {
     const tasks = Array.from({ length: 60 }, (_, i) => task(`t${i}`, `Việc ${i}`));
     const snapshot = buildAiContextSnapshot({
       today: TODAY,
@@ -108,7 +108,7 @@ describe('buildAiContextSnapshot', () => {
       motivation: null,
       metrics7d: emptyMetrics(),
     });
-    expect(snapshot.tasks.length).toBe(40);
+    expect(snapshot.tasks.length).toBe(20);
   });
 
   it('truncates long motivation profile fields instead of sending them whole', () => {
@@ -150,7 +150,7 @@ describe('buildAiContextSnapshot', () => {
     expect(snapshot.motivation).toBeNull();
   });
 
-  it('caps milestones per goal at 10 and sorts active goals first', () => {
+  it('caps milestones per goal at 5 and sorts active goals first', () => {
     const goals: Goal[] = [
       {
         id: 'g_done',
@@ -208,6 +208,6 @@ describe('buildAiContextSnapshot', () => {
     });
     expect(snapshot.goals[0].id).toBe('g_active');
     expect(snapshot.goals[1].id).toBe('g_done');
-    expect(snapshot.goals[0].milestones.length).toBe(10);
+    expect(snapshot.goals[0].milestones.length).toBe(5);
   });
 });
