@@ -15,12 +15,11 @@
 //
 // What this function DOES own, and re-validates independently of the
 // client: the Groq call itself, and turning the model's raw JSON into a
-// list of `AiAction`s that are safe to show the user — via
+// list of `AiAction`s that are safe for the client to execute — via
 // `validateAiActionList` from src/lib/ai/actions.ts, the same allowlist/
-// schema module the frontend re-checks again before executing anything.
-// The model's output is NEVER trusted as-is, and no action is ever executed
-// here — every action is returned to the client as a *proposal* that
-// requires the user's explicit approval before any DataClient write happens.
+// schema module the frontend re-checks again before execution.
+// The model's output is NEVER trusted as-is. Mutating actions are returned
+// only when the user's message expresses a clear, non-negated write intent.
 // ===========================================================================
 
 import { validateAiActionList } from '../../src/lib/ai/actions';
@@ -29,7 +28,7 @@ import type { AiContextSnapshot } from '../../src/lib/ai/context';
 
 /**
  * Cheap-by-default routing:
- * - GPT-OSS 20B handles normal chat and every data-changing proposal.
+ * - GPT-OSS 20B handles normal chat and every data-changing action.
  * - GPT-OSS 120B is reserved for clearly complex, read-only reasoning.
  * The local classifier adds no extra model call or token cost.
  */
