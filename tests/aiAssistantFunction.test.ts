@@ -208,7 +208,36 @@ describe('Cloudflare AI Pages Function — routing classifier and abuse guard', 
     expect(classifyRequestComplexity('Hãy tạo ba công việc cho hôm nay.').isActionRequest).toBe(true);
     expect(classifyRequestComplexity('Đặt lịch vào ngày mai.').isActionRequest).toBe(true);
     expect(classifyRequestComplexity('Đánh dấu công việc đã hoàn thành.').isActionRequest).toBe(true);
+    expect(classifyRequestComplexity('Sắp xếp lịch công việc cho ngày mai.').isActionRequest).toBe(true);
     expect(classifyRequestComplexity('Lập lịch chi tiết tuần này và tối ưu thời gian.').isComplex).toBe(false);
+  });
+
+  it('does not treat an explicitly negated request as permission to write', () => {
+    expect(classifyRequestComplexity('Đừng thêm công việc mới, chỉ giải thích cách dùng.').isActionRequest).toBe(false);
+    expect(classifyRequestComplexity('Không tạo lịch mới nhé.').isActionRequest).toBe(false);
+  });
+
+  it('strips model-generated write actions from ordinary chat responses', async () => {
+    const fakeAction = {
+      type: 'create_task',
+      summary: 'Tạo công việc mới',
+      payload: { title: 'Task không được tự ý tạo' },
+    };
+    stubGroqFetch([
+      response(200, {
+        choices: [{
+          message: {
+            content: JSON.stringify({ reply: 'Mình có thể giúp bạn.', actions: [fakeAction] }),
+          },
+        }],
+      }),
+    ]);
+    const res = await onRequestPost(context({
+      message: 'Chào bạn, hôm nay mình nên bắt đầu thế nào?',
+      context: VALID_CONTEXT,
+    }));
+    expect(res.status).toBe(200);
+    expect((await res.json()).actions).toEqual([]);
   });
 
   it('limits each authenticated user to 20 calls per minute in a warm isolate', async () => {
