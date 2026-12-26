@@ -12,13 +12,15 @@ này (sẽ bị build vào bundle frontend, lộ ra trình duyệt):
 
 - `GROQ_API_KEY` (bắt buộc — thiếu thì function trả 501 rõ ràng, không giả vờ
   hoạt động).
-- `GROQ_MODEL`, `GROQ_FALLBACK_MODEL` (tùy chọn). Nếu không đặt, mặc định
-  dùng `openai/gpt-oss-120b` / `openai/gpt-oss-20b` — **đã tra cứu và xác
-  nhận còn hoạt động tại https://console.groq.com/docs/models vào ngày
-  19/12/2026** (thời điểm đó Groq vừa khai tử `llama-3.3-70b-versatile` và
-  `llama-3.1-8b-instant` từ 16/08/2026). Lineup của Groq đổi thường xuyên —
-  trước khi deploy, kiểm tra lại trang trên và cập nhật 2 biến môi trường
-  này nếu cần, thay vì tin vào giá trị mặc định trong code.
+- `GROQ_MODEL` (tùy chọn): model tiêu chuẩn, mặc định
+  `openai/gpt-oss-20b`. Dùng cho trò chuyện thường ngày và mọi yêu cầu tạo/sửa
+  dữ liệu.
+- `GROQ_COMPLEX_MODEL` (tùy chọn): model suy luận sâu, mặc định
+  `openai/gpt-oss-120b`. Chỉ dùng khi bộ nhận diện cục bộ phát hiện câu hỏi
+  phức tạp và không phải yêu cầu thao tác dữ liệu.
+- Bộ nhận diện chạy bằng quy tắc cục bộ, không gọi thêm model để phân loại.
+  Nếu model 20B bận, yêu cầu thường ngày không tự nâng lên 120B; với câu hỏi
+  phức tạp, 120B có thể dự phòng về 20B.
 - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (tùy chọn, chỉ cần nếu dùng
   Supabase thật). Khi cả hai được đặt, function **bắt buộc** xác thực JWT
   Supabase trong header `Authorization: Bearer <token>` trước khi gọi Groq
@@ -28,6 +30,20 @@ này (sẽ bị build vào bundle frontend, lộ ra trình duyệt):
   server để bảo vệ, nhưng quota Groq vẫn có thể bị dùng ké nếu URL function
   bị lộ. Nếu triển khai public, luôn cấu hình Supabase thật hoặc tự thêm cơ
   chế giới hạn truy cập khác.
+
+### Tối ưu token và định tuyến model
+
+- Trò chuyện thường: GPT-OSS 20B, reasoning effort `low`, tối đa 640 token
+  đầu ra.
+- Thao tác dữ liệu/lập lịch: luôn dùng 20B, reasoning effort `low`, tối đa
+  1.200 token; tối đa 5 action và 5 task trong một nhóm lịch.
+- Phân tích phức tạp dạng chỉ đọc: GPT-OSS 120B, reasoning effort `medium`,
+  tối đa 1.800 token.
+- Chỉ gửi 6 tin nhắn lịch sử trước đó, mỗi tin tối đa 1.000 ký tự; không gửi
+  trùng câu hiện tại. Context giới hạn còn 20 task, 24 occurrence, 10 goal
+  và 5 milestone mỗi goal.
+- System prompt giữ phần hướng dẫn ổn định ở đầu, dữ liệu động ở cuối để
+  tận dụng Prompt Caching tự động của Groq.
 
 ### Kiến trúc: vì sao function KHÔNG tự truy vấn dữ liệu
 
@@ -62,8 +78,8 @@ engine). Function chỉ sở hữu: gọi Groq, và kiểm tra JSON Groq trả v
 ### Lỗi được xử lý rõ ràng, không đoán mò
 
 - Thiếu `GROQ_API_KEY` → 501 (chưa cấu hình, không giả vờ hoạt động).
-- Groq 429/5xx ở model chính → tự thử lại 1 lần với `GROQ_FALLBACK_MODEL`;
-  nếu vẫn lỗi → 429/502 kèm thông báo tiếng Việt rõ ràng.
+- Groq trả 429/5xx: chỉ câu hỏi phức tạp mới thử dự phòng về model tiêu chuẩn
+  20B; câu hỏi thường và thao tác dữ liệu không gọi model 120B dự phòng.
 - Groq trả về nội dung không phải JSON hợp lệ (đúng ra phải là JSON vì đã
   bật `response_format: json_object`) → 502, không cố "sửa" hay đoán ý.
 - `GROQ_API_KEY` sai (401 từ Groq) → 500 kèm gợi ý kiểm tra cấu hình.
