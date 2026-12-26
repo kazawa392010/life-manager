@@ -42,6 +42,9 @@ này (sẽ bị build vào bundle frontend, lộ ra trình duyệt):
 - Chỉ gửi 6 tin nhắn lịch sử trước đó, mỗi tin tối đa 1.000 ký tự; không gửi
   trùng câu hiện tại. Context giới hạn còn 20 task, 24 occurrence, 10 goal
   và 5 milestone mỗi goal.
+- Với yêu cầu dài hơn 5 thao tác: AI tạo nhóm đầu tiên; nhắn `tiếp tục`
+  để đề xuất nhóm tiếp theo. Lịch sử gửi kèm tóm tắt action đã đề xuất/áp
+  dụng để tránh tạo lặp mục cũ.
 - System prompt giữ phần hướng dẫn ổn định ở đầu, dữ liệu động ở cuối để
   tận dụng Prompt Caching tự động của Groq.
 
