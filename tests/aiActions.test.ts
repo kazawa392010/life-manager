@@ -69,8 +69,8 @@ describe('validateAiAction — structural gatekeeping', () => {
     expect('rejection' in result).toBe(true);
   });
 
-  it('rejects create_schedule with more than 20 tasks', () => {
-    const tasks = Array.from({ length: 21 }, (_, i) => ({ title: `Việc ${i}` }));
+  it('rejects create_schedule with more than 5 tasks', () => {
+    const tasks = Array.from({ length: 6 }, (_, i) => ({ title: `Việc ${i}` }));
     const result = validateAiAction({ type: 'create_schedule', payload: { tasks } });
     expect('rejection' in result).toBe(true);
   });
@@ -94,6 +94,15 @@ describe('validateAiActionList', () => {
     expect(actions[0].payload.title).toBe('A');
     expect(actions[1].payload.title).toBe('B');
     expect(rejections).toHaveLength(2);
+  });
+
+  it('limits each response to five proposed actions', () => {
+    const { actions, rejections } = validateAiActionList(
+      Array.from({ length: 7 }, (_, i) => ({ type: 'create_task', payload: { title: `Việc ${i}` } })),
+    );
+    expect(actions).toHaveLength(5);
+    expect(rejections).toHaveLength(1);
+    expect(rejections[0].reason).toContain('5 thao tác');
   });
 
   it('returns empty arrays for non-array input instead of throwing', () => {
