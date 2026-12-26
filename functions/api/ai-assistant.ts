@@ -1,16 +1,23 @@
-// Temporary compatibility bridge while the AI function remains hosted on Netlify.
-// This keeps the browser talking to the same-origin /api/ai-assistant endpoint.
-// The Groq API key stays server-side in the existing Netlify environment.
+// Cloudflare Pages Function: forward AI requests to the existing Netlify
+// function while the scheduled notification worker is migrated separately.
+// Secrets remain on the Netlify server; this function never embeds API keys.
 interface Env {
   NETLIFY_FUNCTION_ORIGIN?: string;
 }
 
-interface Context {
+interface PagesContext {
   request: Request;
   env: Env;
 }
 
-export const onRequestPost = async ({ request, env }: Context): Promise<Response> => {
+export const onRequest = async ({ request, env }: PagesContext): Promise<Response> => {
+  if (request.method !== 'POST') {
+    return new Response('Method Not Allowed', {
+      status: 405,
+      headers: { Allow: 'POST' },
+    });
+  }
+
   const origin = env.NETLIFY_FUNCTION_ORIGIN?.replace(/\/$/, '');
   if (!origin) {
     return Response.json(
@@ -33,10 +40,12 @@ export const onRequestPost = async ({ request, env }: Context): Promise<Response
       method: 'POST',
       headers,
       body: await request.arrayBuffer(),
+      redirect: 'error',
     });
 
     const responseHeaders = new Headers(upstream.headers);
     responseHeaders.set('cache-control', 'no-store');
+    responseHeaders.delete('content-length');
 
     return new Response(upstream.body, {
       status: upstream.status,
@@ -49,12 +58,4 @@ export const onRequestPost = async ({ request, env }: Context): Promise<Response
       { status: 502 },
     );
   }
-};
-
-export const onRequest = async ({ request }: Context): Promise<Response | undefined> => {
-  if (request.method === 'POST') return undefined;
-  return new Response('Method Not Allowed', {
-    status: 405,
-    headers: { Allow: 'POST' },
-  });
 };
