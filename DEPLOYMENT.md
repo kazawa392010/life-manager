@@ -13,6 +13,8 @@ Cloudflare Pages project:
 - Build command: `npm run build`
 - Output directory: `dist`
 - API routes: `functions/api/*`
+- Compatibility flag: `nodejs_compat` (dùng cho thư viện Web Push chạy ở
+  Pages Functions).
 
 Khi push lên `main`, Cloudflare Pages tự build và deploy. Không cần Netlify
 hay proxy sang hosting khác.
