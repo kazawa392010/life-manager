@@ -238,7 +238,9 @@ async function callGroq(
       model,
       temperature: 0.3,
       reasoning_effort: options.reasoningEffort,
-      reasoning_format: 'hidden',
+      // GPT-OSS supports include_reasoning; reasoning_format is not supported
+      // by these models. Hide it from the payload/response to keep output lean.
+      include_reasoning: false,
       max_completion_tokens: options.maxCompletionTokens,
       response_format: { type: 'json_object' },
       messages: [
