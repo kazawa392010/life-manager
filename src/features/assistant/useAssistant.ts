@@ -26,108 +26,6 @@ export function useAssistant() {
 
   const tz = preferences?.timezone ?? DEFAULT_TIMEZONE;
 
-  const buildContext = useCallback((): AiContextSnapshot => {
-    const today = todayISODate(tz);
-    const periodStart = addDaysISO(today, -6);
-    const metrics7d = computeAnalytics(taskBoard.occurrences, goalsState.goals, periodStart, today);
-    return buildAiContextSnapshot({
-      today,
-      timezone: tz,
-      tasks: taskBoard.tasks,
-      occurrences: taskBoard.occurrences,
-      goals: goalsState.goals,
-      milestonesByGoal: goalsState.milestonesByGoal,
-      motivation: motivation.profile,
-      metrics7d,
-    });
-  }, [tz, taskBoard.tasks, taskBoard.occurrences, goalsState.goals, goalsState.milestonesByGoal, motivation.profile]);
-
-  const sendMessage = useCallback(
-    async (rawText: string) => {
-      const text = rawText.trim();
-      if (!user || !text || sending) return;
-      setError(null);
-
-      const userMsg: AiChatMessage = { id: newId(), role: 'user', content: text, createdAt: nowISO() };
-      const historyBase = [...messages, userMsg];
-      setMessages(historyBase);
-      setSending(true);
-
-      try {
-        const token = await dataClient.getAccessToken();
-        const res = await fetch('/api/ai-assistant', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
-          body: JSON.stringify({
-            message: text,
-            context: buildContext(),
-            // The current message is already sent separately as "message".
-            // Send only the last 6 prior messages (3 exchanges), trimmed.
-            history: messages.slice(-MAX_HISTORY_SENT).map((m) => {
-              const priorActions = m.role === 'assistant'
-                ? (m.actions ?? []).map((action, index) => {
-                    const payload = action.payload as Record<string, unknown>;
-                    const taskTitles = Array.isArray(payload.tasks)
-                      ? payload.tasks.flatMap((item) => {
-                          if (typeof item !== 'object' || item === null) return [];
-                          const title = (item as Record<string, unknown>).title;
-                          return typeof title === 'string' ? [title] : [];
-                        }).join(', ')
-                      : '';
-                    const detail = typeof payload.title === 'string'
-                      ? payload.title
-                      : taskTitles || (typeof payload.goalId === 'string' ? payload.goalId : action.summary);
-                    const status = m.actionResults?.[index]?.status === 'applied' ? 'đã áp dụng' : 'đã đề xuất';
-                    return `[${status}] ${action.type}: ${detail}`;
-                  }).join('; ')
-                : '';
-              const content = priorActions ? `${m.content}\n${priorActions}` : m.content;
-              return {
-                role: m.role,
-                content: content.slice(-MAX_HISTORY_MESSAGE_LENGTH),
-              };
-            }),
-          }),
-        });
-
-        let data: { reply?: unknown; actions?: unknown; error?: unknown } | null = null;
-        try {
-          data = await res.json();
-        } catch {
-          data = null;
-        }
-
-        if (!res.ok) {
-          const serverMessage = data && typeof data.error === 'string' ? data.error : null;
-          throw new Error(serverMessage ?? `Trợ lý AI gặp lỗi (mã ${res.status}).`);
-        }
-
-        // Defense in depth: never trust the network response as-is, even
-        // though the server already validated it — re-validate here too,
-        // against the exact same allowlist (src/lib/ai/actions.ts).
-        const { actions } = validateAiActionList(data?.actions);
-        const replyText = typeof data?.reply === 'string' && data.reply.trim() ? data.reply.trim() : '(Không có nội dung trả lời.)';
-
-        const assistantMsg: AiChatMessage = {
-          id: newId(),
-          role: 'assistant',
-          content: replyText,
-          actions,
-          createdAt: nowISO(),
-        };
-        setMessages((prev) => [...prev, assistantMsg]);
-      } catch (e) {
-        setError(e instanceof Error ? e.message : String(e));
-      } finally {
-        setSending(false);
-      }
-    },
-    [user, sending, messages, buildContext, dataClient],
-  );
-
   const applyAction = useCallback(
     async (messageId: string, actionIndex: number, action: AiAction) => {
       if (!user) return;
@@ -219,6 +117,120 @@ export function useAssistant() {
       );
     },
     [user, taskBoard, goalsState, dataClient, tz],
+  );
+
+
+  const buildContext = useCallback((): AiContextSnapshot => {
+    const today = todayISODate(tz);
+    const periodStart = addDaysISO(today, -6);
+    const metrics7d = computeAnalytics(taskBoard.occurrences, goalsState.goals, periodStart, today);
+    return buildAiContextSnapshot({
+      today,
+      timezone: tz,
+      tasks: taskBoard.tasks,
+      occurrences: taskBoard.occurrences,
+      goals: goalsState.goals,
+      milestonesByGoal: goalsState.milestonesByGoal,
+      motivation: motivation.profile,
+      metrics7d,
+    });
+  }, [tz, taskBoard.tasks, taskBoard.occurrences, goalsState.goals, goalsState.milestonesByGoal, motivation.profile]);
+
+  const sendMessage = useCallback(
+    async (rawText: string) => {
+      const text = rawText.trim();
+      if (!user || !text || sending) return;
+      setError(null);
+
+      const userMsg: AiChatMessage = { id: newId(), role: 'user', content: text, createdAt: nowISO() };
+      const historyBase = [...messages, userMsg];
+      setMessages(historyBase);
+      setSending(true);
+
+      try {
+        const token = await dataClient.getAccessToken();
+        const res = await fetch('/api/ai-assistant', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({
+            message: text,
+            context: buildContext(),
+            // The current message is already sent separately as "message".
+            // Send only the last 6 prior messages (3 exchanges), trimmed.
+            history: messages.slice(-MAX_HISTORY_SENT).map((m) => {
+              const priorActions = m.role === 'assistant'
+                ? (m.actions ?? []).map((action, index) => {
+                    const payload = action.payload as Record<string, unknown>;
+                    const taskTitles = Array.isArray(payload.tasks)
+                      ? payload.tasks.flatMap((item) => {
+                          if (typeof item !== 'object' || item === null) return [];
+                          const title = (item as Record<string, unknown>).title;
+                          return typeof title === 'string' ? [title] : [];
+                        }).join(', ')
+                      : '';
+                    const detail = typeof payload.title === 'string'
+                      ? payload.title
+                      : taskTitles || (typeof payload.goalId === 'string' ? payload.goalId : action.summary);
+                    const resultStatus = m.actionResults?.[index]?.status;
+                    const status = resultStatus === 'applied'
+                      ? 'đã áp dụng'
+                      : resultStatus === 'error'
+                        ? 'áp dụng thất bại'
+                        : 'chưa xử lý';
+                    return `[${status}] ${action.type}: ${detail}`;
+                  }).join('; ')
+                : '';
+              const content = priorActions ? `${m.content}\n${priorActions}` : m.content;
+              return {
+                role: m.role,
+                content: content.slice(-MAX_HISTORY_MESSAGE_LENGTH),
+              };
+            }),
+          }),
+        });
+
+        let data: { reply?: unknown; actions?: unknown; error?: unknown } | null = null;
+        try {
+          data = await res.json();
+        } catch {
+          data = null;
+        }
+
+        if (!res.ok) {
+          const serverMessage = data && typeof data.error === 'string' ? data.error : null;
+          throw new Error(serverMessage ?? `Trợ lý AI gặp lỗi (mã ${res.status}).`);
+        }
+
+        // Defense in depth: never trust the network response as-is, even
+        // though the server already validated it — re-validate here too,
+        // against the exact same allowlist (src/lib/ai/actions.ts).
+        const { actions } = validateAiActionList(data?.actions);
+        const replyText = typeof data?.reply === 'string' && data.reply.trim() ? data.reply.trim() : '(Không có nội dung trả lời.)';
+
+        const assistantMsg: AiChatMessage = {
+          id: newId(),
+          role: 'assistant',
+          content: replyText,
+          actions,
+          createdAt: nowISO(),
+        };
+        setMessages((prev) => [...prev, assistantMsg]);
+
+        // Execute every validated action immediately through the same DataClient
+        // methods used by the normal UI. Each result is recorded in chat history.
+        for (const [index, action] of actions.entries()) {
+          await applyAction(assistantMsg.id, index, action);
+        }
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+      } finally {
+        setSending(false);
+      }
+    },
+    [user, sending, messages, buildContext, dataClient, applyAction],
   );
 
   const dataLoading = useMemo(
