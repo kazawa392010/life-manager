@@ -27,7 +27,7 @@ const VALID_CONTEXT = {
   },
 };
 
-const ENV = {
+const ENV: { GROQ_API_KEY?: string; VITE_SUPABASE_URL: string; VITE_SUPABASE_PUBLISHABLE_KEY: string } = {
   GROQ_API_KEY: 'test-key',
   VITE_SUPABASE_URL: 'https://example.supabase.co',
   VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
