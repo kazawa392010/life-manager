@@ -10,9 +10,10 @@ import { addDaysISO, todayISODate, weekRangeISO } from '../lib/dates';
 import { effectiveStatus } from '../lib/occurrenceStatus';
 import type { Task } from '../types';
 
-const TABS = ['tomorrow', 'week', 'month', 'unfinished', 'history'] as const;
+const TABS = ['today', 'tomorrow', 'week', 'month', 'unfinished', 'history'] as const;
 type Tab = (typeof TABS)[number];
 const TAB_LABEL: Record<Tab, string> = {
+  today: 'Hôm nay',
   tomorrow: 'Ngày mai',
   week: 'Tuần này',
   month: 'Lịch tháng',
@@ -24,7 +25,7 @@ export default function TasksPage() {
   const { preferences } = useApp();
   const board = useTaskBoard();
   const { occurrencesWithTask, loading, error, refresh, createTask, updateTask, deleteTask, duplicateTask, rescheduleOccurrence } = board;
-  const [tab, setTab] = useState<Tab>('tomorrow');
+  const [tab, setTab] = useState<Tab>('today');
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Task | undefined>();
   const [completing, setCompleting] = useState<OccurrenceWithTask | null>(null);
@@ -35,6 +36,7 @@ export default function TasksPage() {
   const tomorrow = addDaysISO(today, 1);
   const [weekStart, weekEnd] = weekRangeISO(today, tz);
 
+  const todayOccs = occurrencesWithTask.filter((o) => o.occurrenceDate === today);
   const tomorrowOccs = occurrencesWithTask.filter((o) => o.occurrenceDate === tomorrow);
   const weekOccs = occurrencesWithTask.filter((o) => o.occurrenceDate >= weekStart && o.occurrenceDate <= weekEnd);
   const unfinishedOccs = occurrencesWithTask.filter((o) => {
@@ -104,6 +106,7 @@ export default function TasksPage() {
 
       {error && <p className="text-sm text-danger">{error}</p>}
 
+      {tab === 'today' && renderList(todayOccs, 'Chưa có công việc nào hôm nay.')}
       {tab === 'tomorrow' && renderList(tomorrowOccs, 'Chưa có công việc nào vào ngày mai.')}
       {tab === 'week' && renderList(weekOccs, 'Chưa có công việc nào trong tuần này.', true)}
       {tab === 'unfinished' && renderList(unfinishedOccs, 'Không còn công việc nào chưa hoàn thành 🎉', true)}
