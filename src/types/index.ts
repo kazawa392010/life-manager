@@ -369,7 +369,7 @@ export interface AiChatMessage {
 }
 
 /** Mirrors `activity_logs` — append-only audit trail, written by the client
- * (both for the user's own manual actions and for AI actions it applied),
+ * (both for the user's own manual actions and for AI actions it executed),
  * never updated or deleted. RLS: insert-own, select-own only. */
 export interface ActivityLogEntry {
   id: UUID;
