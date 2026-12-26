@@ -189,11 +189,6 @@ const RATE_LIMIT_MAX_REQUESTS = 20; // per key, per window — generous for a ch
 
 const rateLimitLog = new Map<string, number[]>();
 
-function clientIp(request: Request): string {
-  const header = request.headers.get('cf-connecting-ip') ?? request.headers.get('x-forwarded-for');
-  return header ? header.split(',')[0].trim() : 'unknown';
-}
-
 /** True if `key` has exceeded the limit; always records the current call
  * either way, so the window is a true sliding window. */
 function isRateLimited(key: string): boolean {
@@ -249,6 +244,9 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
     return errorResponse(405, 'Method Not Allowed');
   }
 
+  const auth = await verifySupabaseAuth(request, env);
+  if (!auth.ok) return errorResponse(auth.status, auth.error);
+
   const apiKey = env.GROQ_API_KEY;
   if (!apiKey) {
     // Honest Phase-1-style answer: no key configured means AI genuinely
@@ -258,9 +256,6 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
       'AI chưa được cấu hình: hãy thêm secret GROQ_API_KEY trong Cloudflare Pages → Settings → Variables and Secrets.',
     );
   }
-
-  const auth = await verifySupabaseAuth(request, env);
-  if (!auth.ok) return errorResponse(auth.status, auth.error);
 
   const rateLimitKey = `user:${auth.userId}`;
   if (isRateLimited(rateLimitKey)) {
