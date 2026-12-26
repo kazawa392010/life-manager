@@ -53,6 +53,15 @@ describe('validateAiAction — structural gatekeeping', () => {
     expect('rejection' in result).toBe(true);
   });
 
+  it('rejects an impossible calendar date even when its format is correct', () => {
+    const result = validateAiAction({
+      type: 'reschedule_task',
+      payload: { occurrenceId: 'o1', newDate: '2026-02-30' },
+    });
+    expect('rejection' in result).toBe(true);
+    if ('rejection' in result) expect(result.rejection.reason).toContain('ngày hợp lệ');
+  });
+
   it('fills in a default Vietnamese summary when the model omits it', () => {
     const result = validateAiAction({ type: 'create_task', payload: { title: 'Tập thể dục' } });
     expect('action' in result).toBe(true);

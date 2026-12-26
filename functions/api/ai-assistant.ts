@@ -15,12 +15,11 @@
 //
 // What this function DOES own, and re-validates independently of the
 // client: the Groq call itself, and turning the model's raw JSON into a
-// list of `AiAction`s that are safe to show the user — via
+// list of `AiAction`s that are safe for the client to execute — via
 // `validateAiActionList` from src/lib/ai/actions.ts, the same allowlist/
-// schema module the frontend re-checks again before executing anything.
-// The model's output is NEVER trusted as-is, and no action is ever executed
-// here — every action is returned to the client as a *proposal* that
-// requires the user's explicit approval before any DataClient write happens.
+// schema module the frontend re-checks again before execution.
+// The model's output is NEVER trusted as-is. Mutating actions are returned
+// only when the user's message expresses a clear, non-negated write intent.
 // ===========================================================================
 
 import { validateAiActionList } from '../../src/lib/ai/actions';
@@ -29,7 +28,7 @@ import type { AiContextSnapshot } from '../../src/lib/ai/context';
 
 /**
  * Cheap-by-default routing:
- * - GPT-OSS 20B handles normal chat and every data-changing proposal.
+ * - GPT-OSS 20B handles normal chat and every data-changing action.
  * - GPT-OSS 120B is reserved for clearly complex, read-only reasoning.
  * The local classifier adds no extra model call or token cost.
  */
@@ -43,7 +42,10 @@ const COMPLEX_MAX_COMPLETION_TOKENS = 1800;
 const GROQ_CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions';
 
 const ACTION_INTENT_PATTERN =
-  /(?:^|[^\p{L}\p{N}_])(?:tạo|thêm|sửa|cập nhật|xóa|xoá|dời|chuyển|hoàn thành|lập lịch|chia nhỏ|chia mục tiêu|lưu|thực hiện|thiết lập|đánh dấu|đặt lịch|create|add|update|delete|remove|schedule|reschedule|mark as done)(?=$|[^\p{L}\p{N}_])/iu;
+  /(?:^|[^\p{L}\p{N}_])(?:tạo|thêm|sửa|cập nhật|xóa|xoá|dời|chuyển|hoàn thành|lập lịch|lên lịch|xếp lịch|sắp xếp|chia nhỏ|chia mục tiêu|lưu|thực hiện|thiết lập|đánh dấu|đặt lịch|create|add|update|delete|remove|schedule|reschedule|mark as done)(?=$|[^\p{L}\p{N}_])/iu;
+
+const NEGATED_ACTION_INTENT_PATTERN =
+  /(?:đừng|không|chưa|khỏi|không cần)\s+(?:tạo|thêm|sửa|cập nhật|xóa|xoá|dời|chuyển|hoàn thành|lập lịch|lên lịch|xếp lịch|sắp xếp|chia nhỏ|chia mục tiêu|lưu|thực hiện|thiết lập|đánh dấu|đặt lịch|create|add|update|delete|remove|schedule|reschedule|mark as done)(?=$|[^\p{L}\p{N}_])/iu;
 
 const STRONG_COMPLEXITY_PATTERNS = [
   /phân tích\s+(?:chuyên sâu|toàn diện|đa chiều|xu hướng|nguyên nhân|tác động|rủi ro|hiệu quả|dữ liệu)/i,
@@ -69,7 +71,7 @@ export function classifyRequestComplexity(message: string): {
   isActionRequest: boolean;
 } {
   const normalized = message.toLocaleLowerCase('vi').trim();
-  const isActionRequest = ACTION_INTENT_PATTERN.test(normalized);
+  const isActionRequest = ACTION_INTENT_PATTERN.test(normalized) && !NEGATED_ACTION_INTENT_PATTERN.test(normalized);
   const hasStrongComplexitySignal = STRONG_COMPLEXITY_PATTERNS.some((pattern) => pattern.test(normalized));
   const markerCount = COMPLEXITY_MARKERS.filter((marker) => normalized.includes(marker)).length;
   const hasMultiFactorReasoning = normalized.length >= 260 && markerCount >= 2;
@@ -353,7 +355,14 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
   }
 
   const reply = typeof parsed.reply === 'string' && parsed.reply.trim() ? parsed.reply.trim() : '(AI không trả lời nội dung văn bản.)';
-  const { actions, rejections } = validateAiActionList(parsed.actions, MAX_ACTIONS_PER_RESPONSE);
+  const validated = validateAiActionList(parsed.actions, MAX_ACTIONS_PER_RESPONSE);
+  // Never let model output mutate data after ordinary conversation. Read-only
+  // report/review actions remain available without a write-intent verb.
+  const readOnlyActions = validated.actions.filter(
+    (action) => action.type === 'generate_report' || action.type === 'review_productivity',
+  );
+  const actions = route.isActionRequest ? validated.actions : readOnlyActions;
+  const rejections = route.isActionRequest ? validated.rejections : [];
 
   return json(200, { reply, actions, rejectedActions: rejections, modelUsed });
 };

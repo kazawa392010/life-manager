@@ -26,6 +26,114 @@ export function useAssistant() {
 
   const tz = preferences?.timezone ?? DEFAULT_TIMEZONE;
 
+  const applyAction = useCallback(
+    async (messageId: string, actionIndex: number, action: AiAction) => {
+      if (!user) return;
+      let status: 'applied' | 'error' = 'applied';
+      let message = '';
+      let scheduleCreated = 0;
+      const scheduleTotal = action.type === 'create_schedule' && Array.isArray(action.payload.tasks)
+        ? action.payload.tasks.length
+        : 0;
+
+      try {
+        switch (action.type) {
+          case 'create_task': {
+            await taskBoard.createTask(buildTaskCreateInput(action.payload, user.id, tz));
+            message = 'Đã tạo công việc.';
+            break;
+          }
+          case 'update_task': {
+            const taskId = String(action.payload.taskId ?? '');
+            if (!taskId) throw new Error('Thiếu taskId trong đề xuất.');
+            await taskBoard.updateTask(taskId, buildTaskPatchFromPayload(action.payload));
+            message = 'Đã cập nhật công việc.';
+            break;
+          }
+          case 'reschedule_task': {
+            const occurrenceId = String(action.payload.occurrenceId ?? '');
+            const newDate = String(action.payload.newDate ?? '');
+            if (!occurrenceId || !newDate) throw new Error('Thiếu occurrenceId hoặc newDate trong đề xuất.');
+            await taskBoard.rescheduleOccurrence(occurrenceId, newDate);
+            message = 'Đã dời lịch công việc.';
+            break;
+          }
+          case 'create_goal': {
+            await goalsState.createGoal(buildGoalCreateInput(action.payload, user.id));
+            message = 'Đã tạo mục tiêu.';
+            break;
+          }
+          case 'update_goal': {
+            const goalId = String(action.payload.goalId ?? '');
+            if (!goalId) throw new Error('Thiếu goalId trong đề xuất.');
+            await goalsState.updateGoal(goalId, buildGoalPatchFromPayload(action.payload));
+            message = 'Đã cập nhật mục tiêu.';
+            break;
+          }
+          case 'create_milestone': {
+            const goalId = String(action.payload.goalId ?? '');
+            const title = String(action.payload.title ?? '');
+            if (!goalId || !title) throw new Error('Thiếu goalId hoặc title trong đề xuất.');
+            const targetDate = typeof action.payload.targetDate === 'string' ? action.payload.targetDate : null;
+            await goalsState.addMilestone(goalId, title, targetDate);
+            message = 'Đã thêm cột mốc cho mục tiêu.';
+            break;
+          }
+          case 'create_schedule': {
+            const tasksPayload = Array.isArray(action.payload.tasks) ? (action.payload.tasks as Record<string, unknown>[]) : [];
+            for (const t of tasksPayload) {
+              await taskBoard.createTask(buildTaskCreateInput(t, user.id, tz));
+              scheduleCreated += 1;
+            }
+            message = `Đã tạo ${tasksPayload.length} công việc theo lịch đề xuất.`;
+            break;
+          }
+          case 'generate_report':
+          case 'review_productivity': {
+            // Read-only — nothing to write. Treated as already "applied"
+            // the moment it's shown; this branch exists so the UI can mark
+            // it resolved if the user still taps a confirm affordance.
+            message = 'Đây là nội dung chỉ để đọc — không có dữ liệu nào được ghi.';
+            break;
+          }
+          default:
+            throw new Error('Loại hành động không được hỗ trợ.');
+        }
+
+        // Audit logging is secondary: a failed log must not make a successful
+        // task/goal write look failed and tempt a duplicate retry.
+        try {
+          await dataClient.logActivity({
+            userId: user.id,
+            source: 'ai',
+            action: action.type,
+            entityType: null,
+            entityId: null,
+            details: { summary: action.summary, payload: action.payload },
+          });
+        } catch {
+          message += ' (Thao tác đã lưu, nhưng nhật ký hoạt động chưa cập nhật được.)';
+        }
+      } catch (e) {
+        status = 'error';
+        const errorMessage = e instanceof Error ? e.message : String(e);
+        message = action.type === 'create_schedule' && scheduleCreated > 0
+          ? `Đã tạo ${scheduleCreated}/${scheduleTotal} công việc trước khi gặp lỗi: ${errorMessage}`
+          : errorMessage;
+      }
+
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === messageId
+            ? { ...m, actionResults: { ...m.actionResults, [actionIndex]: { action, status, message } } }
+            : m,
+        ),
+      );
+    },
+    [user, taskBoard, goalsState, dataClient, tz],
+  );
+
+
   const buildContext = useCallback((): AiContextSnapshot => {
     const today = todayISODate(tz);
     const periodStart = addDaysISO(today, -6);
@@ -80,7 +188,12 @@ export function useAssistant() {
                     const detail = typeof payload.title === 'string'
                       ? payload.title
                       : taskTitles || (typeof payload.goalId === 'string' ? payload.goalId : action.summary);
-                    const status = m.actionResults?.[index]?.status === 'applied' ? 'đã áp dụng' : 'đã đề xuất';
+                    const resultStatus = m.actionResults?.[index]?.status;
+                    const status = resultStatus === 'applied'
+                      ? 'đã áp dụng'
+                      : resultStatus === 'error'
+                        ? 'áp dụng thất bại'
+                        : 'chưa xử lý';
                     return `[${status}] ${action.type}: ${detail}`;
                   }).join('; ')
                 : '';
@@ -119,106 +232,19 @@ export function useAssistant() {
           createdAt: nowISO(),
         };
         setMessages((prev) => [...prev, assistantMsg]);
+
+        // Execute every validated action immediately through the same DataClient
+        // methods used by the normal UI. Each result is recorded in chat history.
+        for (const [index, action] of actions.entries()) {
+          await applyAction(assistantMsg.id, index, action);
+        }
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
       } finally {
         setSending(false);
       }
     },
-    [user, sending, messages, buildContext, dataClient],
-  );
-
-  const applyAction = useCallback(
-    async (messageId: string, actionIndex: number, action: AiAction) => {
-      if (!user) return;
-      let status: 'applied' | 'error' = 'applied';
-      let message = '';
-
-      try {
-        switch (action.type) {
-          case 'create_task': {
-            await taskBoard.createTask(buildTaskCreateInput(action.payload, user.id, tz));
-            message = 'Đã tạo công việc.';
-            break;
-          }
-          case 'update_task': {
-            const taskId = String(action.payload.taskId ?? '');
-            if (!taskId) throw new Error('Thiếu taskId trong đề xuất.');
-            await taskBoard.updateTask(taskId, buildTaskPatchFromPayload(action.payload));
-            message = 'Đã cập nhật công việc.';
-            break;
-          }
-          case 'reschedule_task': {
-            const occurrenceId = String(action.payload.occurrenceId ?? '');
-            const newDate = String(action.payload.newDate ?? '');
-            if (!occurrenceId || !newDate) throw new Error('Thiếu occurrenceId hoặc newDate trong đề xuất.');
-            await taskBoard.rescheduleOccurrence(occurrenceId, newDate);
-            message = 'Đã dời lịch công việc.';
-            break;
-          }
-          case 'create_goal': {
-            await goalsState.createGoal(buildGoalCreateInput(action.payload, user.id));
-            message = 'Đã tạo mục tiêu.';
-            break;
-          }
-          case 'update_goal': {
-            const goalId = String(action.payload.goalId ?? '');
-            if (!goalId) throw new Error('Thiếu goalId trong đề xuất.');
-            await goalsState.updateGoal(goalId, buildGoalPatchFromPayload(action.payload));
-            message = 'Đã cập nhật mục tiêu.';
-            break;
-          }
-          case 'create_milestone': {
-            const goalId = String(action.payload.goalId ?? '');
-            const title = String(action.payload.title ?? '');
-            if (!goalId || !title) throw new Error('Thiếu goalId hoặc title trong đề xuất.');
-            const targetDate = typeof action.payload.targetDate === 'string' ? action.payload.targetDate : null;
-            await goalsState.addMilestone(goalId, title, targetDate);
-            message = 'Đã thêm cột mốc cho mục tiêu.';
-            break;
-          }
-          case 'create_schedule': {
-            const tasksPayload = Array.isArray(action.payload.tasks) ? (action.payload.tasks as Record<string, unknown>[]) : [];
-            for (const t of tasksPayload) {
-              await taskBoard.createTask(buildTaskCreateInput(t, user.id, tz));
-            }
-            message = `Đã tạo ${tasksPayload.length} công việc theo lịch đề xuất.`;
-            break;
-          }
-          case 'generate_report':
-          case 'review_productivity': {
-            // Read-only — nothing to write. Treated as already "applied"
-            // the moment it's shown; this branch exists so the UI can mark
-            // it resolved if the user still taps a confirm affordance.
-            message = 'Đây là nội dung chỉ để đọc — không có dữ liệu nào được ghi.';
-            break;
-          }
-          default:
-            throw new Error('Loại hành động không được hỗ trợ.');
-        }
-
-        await dataClient.logActivity({
-          userId: user.id,
-          source: 'ai',
-          action: action.type,
-          entityType: null,
-          entityId: null,
-          details: { summary: action.summary, payload: action.payload },
-        });
-      } catch (e) {
-        status = 'error';
-        message = e instanceof Error ? e.message : String(e);
-      }
-
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === messageId
-            ? { ...m, actionResults: { ...m.actionResults, [actionIndex]: { action, status, message } } }
-            : m,
-        ),
-      );
-    },
-    [user, taskBoard, goalsState, dataClient, tz],
+    [user, sending, messages, buildContext, dataClient, applyAction],
   );
 
   const dataLoading = useMemo(
@@ -232,7 +258,6 @@ export function useAssistant() {
     error,
     dataLoading,
     sendMessage,
-    applyAction,
     goals: goalsState.goals,
   };
 }
