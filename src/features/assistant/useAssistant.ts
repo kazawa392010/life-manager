@@ -258,7 +258,6 @@ export function useAssistant() {
     error,
     dataLoading,
     sendMessage,
-    applyAction,
     goals: goalsState.goals,
   };
 }
