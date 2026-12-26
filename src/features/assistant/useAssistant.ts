@@ -32,6 +32,7 @@ export function useAssistant() {
       let status: 'applied' | 'error' = 'applied';
       let message = '';
       let scheduleCreated = 0;
+      const createdTaskIds: string[] = [];
       const scheduleTotal = action.type === 'create_schedule' && Array.isArray(action.payload.tasks)
         ? action.payload.tasks.length
         : 0;
@@ -39,8 +40,10 @@ export function useAssistant() {
       try {
         switch (action.type) {
           case 'create_task': {
-            await taskBoard.createTask(buildTaskCreateInput(action.payload, user.id, tz));
-            message = 'Đã tạo công việc.';
+            const created = await taskBoard.createTask(buildTaskCreateInput(action.payload, user.id, tz));
+            if (!created.id) throw new Error('Database không trả về ID của công việc vừa tạo.');
+            createdTaskIds.push(created.id);
+            message = `Đã lưu "${created.title}" vào danh sách công việc.`;
             break;
           }
           case 'update_task': {
@@ -82,7 +85,9 @@ export function useAssistant() {
           case 'create_schedule': {
             const tasksPayload = Array.isArray(action.payload.tasks) ? (action.payload.tasks as Record<string, unknown>[]) : [];
             for (const t of tasksPayload) {
-              await taskBoard.createTask(buildTaskCreateInput(t, user.id, tz));
+              const created = await taskBoard.createTask(buildTaskCreateInput(t, user.id, tz));
+              if (!created.id) throw new Error(`Database không trả về ID cho công việc thứ ${scheduleCreated + 1}.`);
+              createdTaskIds.push(created.id);
               scheduleCreated += 1;
             }
             message = `Đã tạo ${tasksPayload.length} công việc theo lịch đề xuất.`;
@@ -107,9 +112,13 @@ export function useAssistant() {
             userId: user.id,
             source: 'ai',
             action: action.type,
-            entityType: null,
-            entityId: null,
-            details: { summary: action.summary, payload: action.payload },
+            entityType: createdTaskIds.length > 0 ? 'task' : null,
+            entityId: createdTaskIds[0] ?? null,
+            details: {
+              summary: action.summary,
+              payload: action.payload,
+              createdTaskIds,
+            },
           });
         } catch {
           message += ' (Thao tác đã lưu, nhưng nhật ký hoạt động chưa cập nhật được.)';
@@ -223,11 +232,16 @@ export function useAssistant() {
         // against the exact same allowlist (src/lib/ai/actions.ts).
         const { actions } = validateAiActionList(data?.actions);
         const replyText = typeof data?.reply === 'string' && data.reply.trim() ? data.reply.trim() : '(Không có nội dung trả lời.)';
+        const hasWriteActions = actions.some(
+          (action) => action.type !== 'generate_report' && action.type !== 'review_productivity',
+        );
 
         const assistantMsg: AiChatMessage = {
           id: newId(),
           role: 'assistant',
-          content: replyText,
+          // The model's prose cannot certify persistence. The action card below
+          // shows success only after the DataClient returns the saved row ID.
+          content: hasWriteActions ? 'Mình đã nhận yêu cầu. Đang lưu các thay đổi vào dữ liệu của bạn…' : replyText,
           actions,
           createdAt: nowISO(),
         };
