@@ -1,56 +1,25 @@
-# AI Assistant (Phase 2 — đã triển khai)
+# Trợ lý AI
 
-Backend: `netlify/functions/ai-assistant.ts` (gọi Groq thật — xem
-`netlify/functions/README.md`).
+Backend: Cloudflare Pages Function `functions/api/ai-assistant.ts`, gọi Groq bằng secret `GROQ_API_KEY`.
 
-## Các file ở đây
+## Luồng hoạt động
 
-- `useAssistant.ts` — hook chính cho trang chat (`/assistant`). Xây context
-  snapshot, gọi backend, **re-validate action nhận về một lần nữa ở client**
-  (phòng thủ nhiều lớp — xem `src/lib/ai/actions.ts`), và thực thi action đã
-  được người dùng xác nhận thông qua đúng các hook `useTaskBoard`/`useGoals`
-  đã kiểm thử ở Phase 1 (không có đường ghi dữ liệu riêng cho AI).
-- `useAiReport.ts` — hook nhẹ, dùng một lần, cho nút "Tạo báo cáo AI" ở
-  trang Phân tích (feature 7). Không cần bước xác nhận vì
-  `generate_report`/`review_productivity` không ghi dữ liệu.
-- `ChatBubble.tsx`, `ActionCard.tsx` — hiển thị tin nhắn và từng action đề
-  xuất kèm nút "Áp dụng" riêng.
-- `formatAction.ts` — chuyển payload action thành một dòng mô tả ngắn gọn
-  tiếng Việt cho người dùng đọc trước khi bấm xác nhận.
+- `useAssistant.ts` tạo context rút gọn từ dữ liệu người dùng đã tải qua `DataClient`, gửi tới `/api/ai-assistant`, xác thực lại action nhận về và tự động thực thi action hợp lệ.
+- Mọi thao tác ghi vẫn đi qua các phương thức `DataClient` hiện có thông qua `useTaskBoard` và `useGoals`; AI không được phép ghi SQL trực tiếp.
+- Mỗi action được ghi vào `activity_logs` với nguồn `ai`. Kết quả thành công hoặc lỗi hiển thị ngay trong khung chat.
+- Backend chỉ cho phép action ghi dữ liệu khi tin nhắn có ý định thay đổi rõ ràng. Trò chuyện thông thường và câu phủ định không được phép tạo thao tác ghi.
+- `ActionCard.tsx` hiển thị trạng thái tự thực hiện, không còn nút phê duyệt thủ công.
 
-## Logic dùng chung với backend
+## Action hiện được hỗ trợ
 
-`src/lib/ai/` (ngoài thư mục `features/`, vì cả Netlify function lẫn
-frontend đều cần):
+`create_task`, `update_task`, `reschedule_task`, `create_goal`, `update_goal`, `create_milestone`, `create_schedule`, `generate_report`, `review_productivity`.
 
-- `actions.ts` — allowlist + schema validate (một nguồn duy nhất).
-- `context.ts` — xây "context snapshot" rút gọn gửi lên backend.
-- `prompt.ts` — system prompt (chỉ dùng ở backend, nhưng để cùng chỗ với
-  `context.ts` vì phụ thuộc kiểu `AiContextSnapshot`).
-- `applyActions.ts` — map payload đã validate → input chính xác cho
-  `DataClient.createTask()`/`createGoal()`/... (các quy tắc fallback, ví dụ
-  "weekly" thiếu `daysOfWeek` thì lùi về "one_off", được test đầy đủ).
+Mỗi lượt tối đa 5 action; mỗi action `create_schedule` tối đa 5 công việc. Các tính năng chưa có trong allowlist, gồm xóa dữ liệu, check-in, cài đặt tài khoản, hồ sơ động lực, thông báo và bằng chứng công việc, chưa được AI tự thao tác.
 
-`src/lib/motivationSignals.ts` (feature 5) — heuristic thuần `detectMotivationDip`,
-không gọi AI, chỉ quyết định có hiện banner gợi ý mở trợ lý trên trang "Hôm
-nay" hay không.
+## Kiểm soát và kiểm thử
 
-## Tích hợp ở các trang khác (additive, không đổi hành vi cũ)
-
-- `GoalCard`/`GoalsPage` — nút 🤖 (chỉ hiện khi `onAiBreakdown` được truyền
-  vào, mặc định không có) điều hướng sang `/assistant?goal=<id>`, tự gửi câu
-  hỏi "chia mục tiêu thành cột mốc nhỏ".
-- `TodayPage` — banner mất động lực (ẩn mặc định, chỉ hiện khi
-  `detectMotivationDip` trả `dip: true`), điều hướng sang
-  `/assistant?prompt=...`.
-- `AnalyticsPage` — nút "Tạo báo cáo AI" dùng `useAiReport`.
-
-## Giới hạn đã biết
-
-- Backend function đã có 15 test thật (mock Groq + Supabase, xem
-  `tests/aiAssistantFunction.test.ts`), nhưng **chưa** test round-trip với
-  `GROQ_API_KEY` thật và mạng Internet thật — xem
-  `netlify/functions/README.md` mục "Đã kiểm thử gì, chưa kiểm thử gì".
-- `npm run dev` (Vite thuần) không chạy Netlify Functions — cần `netlify
-  dev` để thử trợ lý AI cục bộ với key thật.
-- Rate limiting phía server chưa có.
+- `src/lib/ai/actions.ts` là allowlist và bộ kiểm tra cấu trúc duy nhất; backend và frontend cùng dùng.
+- `src/lib/ai/context.ts` giới hạn dữ liệu ngữ cảnh gửi tới mô hình.
+- `src/lib/ai/prompt.ts` hướng dẫn phản hồi JSON, tiếng Việt và giới hạn action.
+- `src/lib/ai/applyActions.ts` chuyển payload đã xác thực thành input phù hợp với DataClient.
+- `tests/aiAssistantFunction.test.ts`, `tests/aiActions.test.ts`, `tests/aiApplyActions.test.ts` kiểm tra định tuyến model, xác thực, giới hạn và payload. Build production không tự chạy Vitest.
