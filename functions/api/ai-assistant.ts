@@ -354,15 +354,27 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
     return errorResponse(502, 'AI trả về nội dung không đúng định dạng JSON yêu cầu. Vui lòng thử lại.');
   }
 
-  const reply = typeof parsed.reply === 'string' && parsed.reply.trim() ? parsed.reply.trim() : '(AI không trả lời nội dung văn bản.)';
+  const modelReply = typeof parsed.reply === 'string' && parsed.reply.trim()
+    ? parsed.reply.trim()
+    : '(AI không trả lời nội dung văn bản.)';
   const validated = validateAiActionList(parsed.actions, MAX_ACTIONS_PER_RESPONSE);
-  // Never let model output mutate data after ordinary conversation. Read-only
-  // report/review actions remain available without a write-intent verb.
+  // Keep write actions separate from narrative-only actions. A model-generated
+  // success sentence is not evidence that a row was actually written.
   const readOnlyActions = validated.actions.filter(
     (action) => action.type === 'generate_report' || action.type === 'review_productivity',
   );
-  const actions = route.isActionRequest ? validated.actions : readOnlyActions;
+  const writeActions = validated.actions.filter(
+    (action) => action.type !== 'generate_report' && action.type !== 'review_productivity',
+  );
+  const actions = route.isActionRequest ? writeActions : readOnlyActions;
   const rejections = route.isActionRequest ? validated.rejections : [];
+
+  // Never let the model claim "created/saved" when it returned no executable
+  // write. The client will confirm success only after DataClient returns a
+  // persisted record from Supabase.
+  const reply = route.isActionRequest && actions.length === 0
+    ? 'Mình chưa tạo hoặc lưu công việc nào vì AI chưa trả về thao tác hợp lệ. Dữ liệu của bạn chưa bị thay đổi. Hãy gửi lại yêu cầu ngắn gọn, nêu tên công việc và ngày/giờ cần lưu.'
+    : modelReply;
 
   return json(200, { reply, actions, rejectedActions: rejections, modelUsed });
 };
