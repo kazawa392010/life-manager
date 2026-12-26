@@ -42,7 +42,7 @@ const EVIDENCE_BUCKET = 'task-evidence';
 const MOTIVATION_BUCKET = 'motivation-images';
 const CUSTOM_BG_BUCKET = 'custom-backgrounds';
 
-const INTERNAL_AUTH_DOMAIN = 'life-manager.local';
+const INTERNAL_AUTH_DOMAIN = 'users.example.com';
 
 export function normalizeUsername(username: string): string {
   return username.trim().toLowerCase();
@@ -55,6 +55,23 @@ export function usernameToAuthEmail(username: string): string {
     throw new Error('Tên đăng nhập chỉ gồm chữ, số, dấu chấm, dấu gạch dưới hoặc dấu gạch ngang.');
   }
   return `${normalized}@${INTERNAL_AUTH_DOMAIN}`;
+}
+
+export function loginIdentifierToAuthEmail(identifier: string): string {
+  const value = identifier.trim();
+  if (!value) throw new Error('Vui lòng nhập tên đăng nhập hoặc email.');
+
+  // Existing accounts created through the Supabase dashboard may use a real
+  // email address. New accounts continue to use the username-only alias.
+  if (value.includes('@')) {
+    const email = value.toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new Error('Email đăng nhập không hợp lệ.');
+    }
+    return email;
+  }
+
+  return usernameToAuthEmail(value);
 }
 
 export function createSupabaseClient(url: string, anonKey: string): SupabaseClient {
@@ -104,10 +121,13 @@ export class SupabaseDataClient implements DataClient {
 
   async signInWithPassword(username: string, password: string): Promise<AuthUser> {
     const { error } = await this.db.auth.signInWithPassword({
-      email: usernameToAuthEmail(username),
+      email: loginIdentifierToAuthEmail(username),
       password,
     });
-    if (error) throw new Error(mapAuthError(error.message));
+    if (error) {
+      const authError = error as Error & { code?: string; status?: number };
+      throw new Error(mapAuthError(authError.message, authError.code, authError.status));
+    }
     const user = await this.getCurrentUser();
     if (!user) throw new Error('Đăng nhập thất bại.');
     return user;
@@ -125,7 +145,10 @@ export class SupabaseDataClient implements DataClient {
         },
       },
     });
-    if (error) throw new Error(mapAuthError(error.message));
+    if (error) {
+      const authError = error as Error & { code?: string; status?: number };
+      throw new Error(mapAuthError(authError.message, authError.code, authError.status));
+    }
     if (!data.session) {
       throw new Error(
         'Tài khoản đã được tạo nhưng yêu cầu xác nhận email. Hãy tắt Confirm email trong Supabase Auth rồi đăng ký lại.',
@@ -842,25 +865,33 @@ function sanitizeFileName(name: string): string {
   return name.replace(/[^a-zA-Z0-9._-]/g, '_');
 }
 
-export function mapAuthError(message: string): string {
-  if (/invalid login credentials/i.test(message)) return 'Tên đăng nhập hoặc mật khẩu không đúng.';
-  if (/email not confirmed|not confirmed/i.test(message)) {
-    return 'Tài khoản chưa được kích hoạt. Hãy kiểm tra cấu hình Confirm email trong Supabase Auth.';
+export function mapAuthError(message: string, code?: string, status?: number): string {
+  const authCode = (code ?? '').toLowerCase();
+
+  if (authCode === 'email_address_invalid' || /email address .* is invalid/i.test(message)) {
+    return 'Tên đăng nhập/email nội bộ không hợp lệ. Hãy cập nhật ứng dụng lên bản mới nhất và kiểm tra cấu hình Auth.';
   }
+  if (authCode === 'email_not_confirmed' || /email not confirmed|not confirmed/i.test(message)) {
+    return 'Tài khoản chưa được xác nhận. Với chế độ đăng nhập bằng tên người dùng, quản trị viên cần tắt Confirm email trong Supabase Auth.';
+  }
+  if (authCode === 'over_email_send_rate_limit' || /over_email_send_rate_limit|email rate limit|for security purposes|only request this once/i.test(message)) {
+    return 'Supabase đang giới hạn gửi email xác nhận. Hãy tắt Confirm email trong Supabase Auth để dùng đăng nhập bằng tên người dùng.';
+  }
+  if (authCode === 'over_request_rate_limit' || status === 429 || /too many requests/i.test(message)) {
+    return 'Supabase đang giới hạn tạm thời số lần đăng nhập. Đợi khoảng 60 giây rồi thử lại; không cần nhập lại liên tục.';
+  }
+  if (/invalid login credentials|invalid_credentials/i.test(message)) return 'Tên đăng nhập/email hoặc mật khẩu không đúng.';
   if (/already registered|already been registered|user already exists/i.test(message)) {
     return 'Tên đăng nhập này đã được đăng ký.';
   }
-  if (/over_email_send_rate_limit|email rate limit|too many requests|rate limit|for security purposes|only request this once/i.test(message)) {
-    return 'Bạn vừa thao tác quá nhanh. Vui lòng đợi khoảng 60 giây rồi thử lại.';
-  }
   if (/signup.*disabled|signups not allowed/i.test(message)) return 'Đăng ký mới đang bị tắt. Vui lòng liên hệ quản trị viên.';
   if (/password.*(weak|short)|at least \d+ characters/i.test(message)) return 'Mật khẩu chưa đủ mạnh. Vui lòng dùng ít nhất 6 ký tự.';
-  if (/email_address_invalid|invalid email/i.test(message)) return 'Tên đăng nhập không hợp lệ.';
+  if (/invalid email/i.test(message)) return 'Email đăng nhập không hợp lệ.';
   return message;
 }
 
 export function isAuthRateLimitError(message: string): boolean {
-  return /thao tác quá nhanh|rate limit|too many requests|429|for security purposes|only request this once/i.test(message);
+  return /giới hạn tạm thời|giới hạn gửi email|thao tác quá nhanh|rate limit|too many requests|429|for security purposes|only request this once/i.test(message);
 }
 
 function defaultPreferencesRow(userId: string) {
