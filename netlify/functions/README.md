@@ -86,14 +86,15 @@ engine). Function chỉ sở hữu: gọi Groq, và kiểm tra JSON Groq trả v
 
 ### Đã kiểm thử gì, chưa kiểm thử gì (trung thực)
 
-- **Đã test thật** (`tests/aiAssistantFunction.test.ts`, 15 test case, mock
+- **Đã có test tự động** (`tests/aiAssistantFunction.test.ts`, 20 test case, mock
   `fetch` + `@supabase/supabase-js`, không cần key/project thật): method
   không phải POST → 405; thiếu `GROQ_API_KEY` → 501; thiếu `message`/
   `context`/context sai định dạng/message quá dài → 400; JSON hợp lệ từ Groq
   được parse và validate đúng (action sai type bị loại vào
   `rejectedActions`); JSON có bọc ```` ```json ```` được tự động bóc tách;
-  Groq 429 ở model chính → tự chuyển sang `GROQ_FALLBACK_MODEL` (xác nhận cả
-  2 lần gọi dùng đúng model tương ứng); Groq 401 → 500 kèm gợi ý; Groq không
+  định tuyến câu thường/CRUD sang 20B, phân tích phức tạp sang 120B,
+  không nâng câu thường lên 120B khi gặp 429, và fallback 120B → 20B;
+  Groq 401 → 500 kèm gợi ý; Groq không
   phản hồi được (network lỗi) → 502; Groq trả nội dung không phải JSON → 502
   (không đoán mò); khi `SUPABASE_URL`+`SUPABASE_SERVICE_ROLE_KEY` được cấu
   hình: thiếu header `Authorization` → 401, token không hợp lệ → 401, token
