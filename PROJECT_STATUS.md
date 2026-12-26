@@ -1,23 +1,26 @@
 # PROJECT_STATUS — Hành Trình (Life Manager)
 
-Cập nhật lần cuối: Phase 4 hoàn thành (bản giao thứ tư — trải nghiệm nâng cao
-+ 2 mục nợ kỹ thuật tùy chọn).
+Cập nhật lần cuối: 26/12/2026 — chuyển hạ tầng chạy thật sang Cloudflare.
 
-## Tóm tắt
+## Tóm tắt hiện tại
 
-Phase 1 (MVP) + Phase 2 (AI assistant, Groq) + Phase 3 (hệ thống thông báo,
-Web Push, chế độ thức dậy nâng cao) + Phase 4 (ảnh nền tùy chỉnh, lưu snapshot
-báo cáo phân tích, nén ảnh phía client, badge đồng bộ chi tiết, xuất/xóa dữ
-liệu cá nhân, rate limiting cho AI assistant, phân trang cursor cho thông báo
-đã lên lịch) đã hoàn thành và **hoạt động thật**. Ở chế độ demo cục bộ
-(`npm run dev`), mọi tính năng Phase 1-4 chạy ngay không cần cấu hình; trung
-tâm thông báo trong ứng dụng (polling khi tab đang mở) và màn hình thức dậy +
-thử thách nhỏ cũng hoạt động ngay ở demo, **không cần hạ tầng ngoài**. Lớp
-Supabase, function AI và function thông báo đã được viết cẩn thận theo tài
-liệu hiện hành và có test thật (mock), nhưng **chưa được kiểm thử với
-project Supabase thật, `GROQ_API_KEY` thật, hay VAPID key + trình duyệt
-thật** (xem mục "Chưa kiểm thử" bên dưới) vì môi trường tạo ra dự án này
-không có khóa/project/hạ tầng deploy thật để kết nối.
+- Frontend và API chạy trên **Cloudflare Pages + Pages Functions**. Production
+  build/deploy đã thành công; không còn proxy hay Netlify Function trong
+  source đang chạy.
+- Supabase vẫn là database, Auth và Storage. URL + publishable key đã được
+  cấu hình cho build frontend và runtime Functions.
+- Trợ lý AI gọi Groq trực tiếp từ Pages Function: 20B cho chat/thao tác dữ
+  liệu; 120B chỉ cho phân tích phức tạp dạng chỉ đọc.
+- Cloudflare Worker `life-manager-notify-cron` đã được tạo và lên lịch mỗi
+  15 phút, gọi Pages Function được bảo vệ bằng secret.
+- **AI production chưa hoạt động cho tới khi thêm secret `GROQ_API_KEY`**
+  vào Cloudflare Pages. Key cũ trên Netlify là secret bị che và không thể
+  chuyển tự động.
+- **Push nền chưa sẵn sàng:** cần thêm `SUPABASE_SERVICE_ROLE_KEY` và bộ
+  VAPID keys vào Cloudflare. Trung tâm thông báo trong app vẫn giữ nguyên.
+
+Các mục Phase 2/3 phía dưới ghi lại lịch sử triển khai ban đầu (khi backend
+còn dùng Netlify); chúng không còn là hướng dẫn kiến trúc/deploy hiện tại.
 
 ## Đã hoàn thành (Phase 1)
 
