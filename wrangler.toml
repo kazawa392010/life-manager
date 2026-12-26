@@ -2,3 +2,13 @@ name = "life-manager"
 pages_build_output_dir = "./dist"
 compatibility_date = "2026-12-26"
 compatibility_flags = ["nodejs_compat"]
+
+# Non-secret values shared by Pages Functions. Frontend VITE_* values are
+# public by design; never put private API/service keys in this file.
+[vars]
+VITE_SUPABASE_URL = "https://ofhyrbrsxbvoewxztuhn.supabase.co"
+VITE_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_caPlRAbqKuklulFUgrnjUg_m8XnHwb4"
+SUPABASE_URL = "https://ofhyrbrsxbvoewxztuhn.supabase.co"
+GROQ_MODEL = "openai/gpt-oss-20b"
+GROQ_COMPLEX_MODEL = "openai/gpt-oss-120b"
+NOTIFY_USER_BATCH_LIMIT = "200"
