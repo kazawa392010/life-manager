@@ -1,9 +1,9 @@
 // ===========================================================================
 // Scheduled notifications dispatcher — feature_9_notification_system
-// (Phase 3). Registered as a Cloudflare Cron Trigger (see netlify.toml,
+// (Phase 3). Registered as a Cloudflare Cron Trigger (see the Cloudflare Worker Cron Trigger,
 // `schedule = "*/15 * * * *"` — every 15 minutes, UTC).
 //
-// Unlike netlify/functions/ai-assistant.ts, this function DOES query
+// Unlike functions/api/ai-assistant.ts, this function DOES query
 // Supabase directly (with the service-role key) rather than taking a
 // client-built context: there is no "client" here — nobody has the app
 // open — so this is the one place in the whole app that is allowed to
@@ -56,7 +56,7 @@ import {
 import { addDaysISO, toISODateInTimezone } from '../../src/lib/dates';
 import type { Goal, Task, TaskOccurrence } from '../../src/types';
 
-// Overridable via env (read inside the handler, like every other env var
+// Overridable via env (read inside the Cloudflare Pages environment
 // here) rather than a hardcoded module constant, purely so tests can exercise
 // the "a full batch was returned, so save a cursor rather than wrapping
 // around" branch with a handful of fixture rows instead of 200 — see
