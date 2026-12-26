@@ -31,7 +31,7 @@ const GOAL_TIMEFRAMES = ['short', 'medium', 'long'] as const;
 const GOAL_STATUSES = ['active', 'completed', 'abandoned', 'overdue'] as const;
 
 // ISO calendar date (YYYY-MM-DD), with real month/day validation.
-const DATE_RE = /^\\d{4}-\\d{2}-\\d{2}$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 // "HH:mm"
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
