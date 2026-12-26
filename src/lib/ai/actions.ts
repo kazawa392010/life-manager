@@ -30,11 +30,8 @@ const PRIORITIES = ['low', 'medium', 'high', 'urgent'] as const;
 const GOAL_TIMEFRAMES = ['short', 'medium', 'long'] as const;
 const GOAL_STATUSES = ['active', 'completed', 'abandoned', 'overdue'] as const;
 
-// ISO date (YYYY-MM-DD). Deliberately simple (no calendar validity check —
-// e.g. 2026-02-30 slips through) since the DataClient / recurrence engine
-// downstream already reject or normalize bad dates; this layer only exists
-// to stop the AI from smuggling non-date garbage or the wrong shape.
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+// ISO calendar date (YYYY-MM-DD), with real month/day validation.
+const DATE_RE = /^\\d{4}-\\d{2}-\\d{2}$/;
 // "HH:mm"
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -69,7 +66,13 @@ function dateVal(v: unknown, field: string, opts: { required?: boolean } = {}): 
   if (v === undefined || v === null) {
     return opts.required ? { ok: false, reason: `Thiếu trường bắt buộc "${field}".` } : { ok: true, value: undefined };
   }
-  if (typeof v !== 'string' || !DATE_RE.test(v)) return { ok: false, reason: `Trường "${field}" phải có định dạng YYYY-MM-DD.` };
+  if (typeof v !== 'string' || !DATE_RE.test(v)) {
+    return { ok: false, reason: `Trường "${field}" phải có định dạng YYYY-MM-DD.` };
+  }
+  const parsed = new Date(`${v}T00:00:00.000Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== v) {
+    return { ok: false, reason: `Trường "${field}" không phải ngày hợp lệ trên lịch.` };
+  }
   return { ok: true, value: v };
 }
 
