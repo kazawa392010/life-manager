@@ -202,6 +202,8 @@ describe('ai-assistant handler — happy path', () => {
       isActionRequest: true,
     });
     expect(classifyRequestComplexity('Lập lịch chi tiết tuần này và tối ưu thời gian.').isComplex).toBe(false);
+    expect(classifyRequestComplexity('Đặt lịch cho tôi vào ngày mai.').isActionRequest).toBe(true);
+    expect(classifyRequestComplexity('Đánh dấu công việc đã hoàn thành.').isActionRequest).toBe(true);
   });
 
   it('returns 500 with a clear message when GROQ_API_KEY is rejected by Groq (401)', async () => {
