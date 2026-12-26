@@ -21,8 +21,11 @@ hay proxy sang hosting khác.
 
 ## 3. Environment variables
 
-Trong Cloudflare Dashboard → Workers & Pages → `life-manager` → Settings →
-Variables and Secrets, cấu hình:
+Hai giá trị public `VITE_SUPABASE_URL` và
+`VITE_SUPABASE_PUBLISHABLE_KEY` đã được đặt trong `.env.production` (build
+frontend) và `wrangler.toml` (Pages Functions runtime). Chúng không phải
+secret. Các secret phía server phải được tạo trong Cloudflare Dashboard →
+Workers & Pages → `life-manager` → Settings → Variables and Secrets:
 
 | Variable | Loại | Dùng cho |
 |---|---|---|
