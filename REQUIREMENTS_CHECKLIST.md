@@ -15,21 +15,20 @@ chưa đầy đủ · ⬜ Chưa làm (Phase sau) · 🧪 Có unit test riêng
 - ✅ React + TypeScript + Vite + React Router + Lucide Icons + Tailwind CSS.
 - ✅ PWA support (vite-plugin-pwa, manifest, icon; Phase 3: chiến lược
   `injectManifest` với service worker viết tay `src/sw.ts`, xem feature_9).
-- ✅ Backend: Netlify Functions — `ai-assistant.ts` **đã có logic Groq thật**
-  (Phase 2, xem feature_8). `notify-scheduled.ts` **đã có logic thật** (Phase
-  3, xem feature_9): Netlify Scheduled Function chạy mỗi 15 phút
-  (`netlify.toml`).
+- ✅ Backend hiện tại: **Cloudflare Pages Functions** — AI endpoint
+  `functions/api/ai-assistant.ts` gọi Groq trực tiếp; endpoint thông báo
+  `functions/api/notify-scheduled.ts` nhận lệnh từ Cloudflare Cron Worker.
+  Netlify Functions/`netlify.toml` đã được gỡ khỏi source đang chạy.
 - 🟡 Database: Supabase Postgres + Auth + Storage + RLS — schema/RLS/storage
   policy đầy đủ, **chưa chạy thử trên project thật** (xem PROJECT_STATUS.md).
 - ✅ AI: Groq API — **đã tích hợp (Phase 2)**, xem feature_8_ai_assistant.
   Đã test logic thật với Groq/Supabase mock (15 test); chưa test round-trip
   với `GROQ_API_KEY` thật (không có key thật trong môi trường này).
-- ✅ Notifications: Service Worker push thật, Web Push (VAPID), Netlify
-  Scheduled Function — **đã triển khai (Phase 3)**, xem
-  feature_9_notification_system. `public/sw.js` (stub tài liệu Phase 1/2) đã
-  xóa — service worker thật giờ do `vite-plugin-pwa` sinh ra từ `src/sw.ts`.
-  Chưa test round-trip với VAPID key thật + trình duyệt thật + site đã
-  deploy (không có trong môi trường này).
+- ✅ Notifications: Service Worker + trung tâm thông báo trong app; lịch
+  gửi push nền chạy qua Cloudflare Cron Worker mỗi 15 phút. Web Push thực tế
+  cần `SUPABASE_SERVICE_ROLE_KEY` và VAPID keys trong Cloudflare Secrets.
+  `public/sw.js` (stub tài liệu Phase 1/2) đã xóa — service worker thật do
+  `vite-plugin-pwa` sinh ra từ `src/sw.ts`.
 - 🧪 Testing: Vitest (129 test — 22 Phase 1 + 60 Phase 2 + 47 Phase 3, tất
   cả pass). React Testing Library cài đặt sẵn, chưa có test component.
   Playwright chưa chạy được (môi trường build không có trình duyệt cho
