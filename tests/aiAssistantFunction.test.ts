@@ -55,12 +55,14 @@ function stubGroqFetch(
   groqResponses: Response[],
   authStatus = 200,
 ) {
-  const groqMock = vi.fn(async () => groqResponses.shift() ?? response(500, { error: 'No mocked Groq response' }));
+  const groqMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
+    groqResponses.shift() ?? response(500, { error: 'No mocked Groq response' }),
+  );
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     if (String(input).includes('/auth/v1/user')) {
       return response(authStatus, authStatus === 200 ? { id: 'user-1' } : { message: 'invalid token' });
     }
-    return groqMock();
+    return groqMock(input, init);
   });
   vi.stubGlobal('fetch', fetchMock);
   return groqMock;
@@ -145,10 +147,8 @@ describe('Cloudflare AI Pages Function — model routing', () => {
     const res = await onRequestPost(context({ message: 'Chào bạn, hôm nay nên bắt đầu thế nào?', context: VALID_CONTEXT }));
     expect(res.status).toBe(200);
     expect((await res.json()).modelUsed).toBe('openai/gpt-oss-20b');
-    const request = JSON.parse(String(groq.mock.calls[0]?.[0] ?? 'null'));
     expect(groq).toHaveBeenCalledTimes(1);
     const requestBody = JSON.parse(String(groq.mock.calls[0]?.[1] ?? '{}'));
-    expect(request).toBeNull();
     expect(requestBody.model).toBe('openai/gpt-oss-20b');
     expect(requestBody.reasoning_effort).toBe('low');
     expect(requestBody.include_reasoning).toBe(false);
