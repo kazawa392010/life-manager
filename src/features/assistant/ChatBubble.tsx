@@ -2,13 +2,7 @@ import { Bot, User } from 'lucide-react';
 import type { AiChatMessage } from '../../types';
 import { ActionCard } from './ActionCard';
 
-export function ChatBubble({
-  message,
-  onApplyAction,
-}: {
-  message: AiChatMessage;
-  onApplyAction: (actionIndex: number) => Promise<void>;
-}) {
+export function ChatBubble({ message }: { message: AiChatMessage }) {
   if (message.role === 'user') {
     return (
       <div className="flex justify-end">
@@ -56,7 +50,6 @@ export function ChatBubble({
                     key={index}
                     action={action}
                     result={message.actionResults?.[index]}
-                    onApply={() => onApplyAction(index)}
                   />
                 );
               })}
