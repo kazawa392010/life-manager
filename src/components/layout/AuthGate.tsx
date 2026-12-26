@@ -152,13 +152,15 @@ function SupabaseAuthScreen() {
         <form onSubmit={handleSubmit} className="space-y-3">
           <input
             className="input"
-            placeholder="Tên đăng nhập"
+            placeholder={mode === 'signin' ? 'Tên đăng nhập hoặc email' : 'Tên đăng nhập'}
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             autoComplete="username"
-            pattern="[A-Za-z0-9_.-]+"
-            title="Tên đăng nhập chỉ gồm chữ, số, dấu chấm, dấu gạch dưới hoặc dấu gạch ngang"
-            maxLength={32}
+            autoCapitalize="none"
+            spellCheck={false}
+            pattern={mode === 'signup' ? '[A-Za-z0-9_.-]+' : undefined}
+            title={mode === 'signup' ? 'Tên đăng nhập chỉ gồm chữ, số, dấu chấm, dấu gạch dưới hoặc dấu gạch ngang' : undefined}
+            maxLength={mode === 'signup' ? 32 : 254}
             required
             disabled={busy || cooldown > 0}
           />
