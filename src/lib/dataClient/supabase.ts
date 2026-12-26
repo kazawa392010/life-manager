@@ -126,6 +126,11 @@ export class SupabaseDataClient implements DataClient {
       },
     });
     if (error) throw new Error(mapAuthError(error.message));
+    if (!data.session) {
+      throw new Error(
+        'Tài khoản đã được tạo nhưng yêu cầu xác nhận email. Hãy tắt Confirm email trong Supabase Auth rồi đăng ký lại.',
+      );
+    }
     if (data.user) {
       await this.db.from('profiles').upsert({ id: data.user.id, display_name: displayName, created_at: nowISO() });
     }
@@ -837,11 +842,25 @@ function sanitizeFileName(name: string): string {
   return name.replace(/[^a-zA-Z0-9._-]/g, '_');
 }
 
-function mapAuthError(message: string): string {
+export function mapAuthError(message: string): string {
   if (/invalid login credentials/i.test(message)) return 'Tên đăng nhập hoặc mật khẩu không đúng.';
-  if (/already registered/i.test(message)) return 'Tên đăng nhập này đã được đăng ký.';
-  if (/rate limit/i.test(message)) return 'Bạn thao tác quá nhanh, vui lòng thử lại sau ít phút.';
+  if (/email not confirmed|not confirmed/i.test(message)) {
+    return 'Tài khoản chưa được kích hoạt. Hãy kiểm tra cấu hình Confirm email trong Supabase Auth.';
+  }
+  if (/already registered|already been registered|user already exists/i.test(message)) {
+    return 'Tên đăng nhập này đã được đăng ký.';
+  }
+  if (/over_email_send_rate_limit|email rate limit|too many requests|rate limit|for security purposes|only request this once/i.test(message)) {
+    return 'Bạn vừa thao tác quá nhanh. Vui lòng đợi khoảng 60 giây rồi thử lại.';
+  }
+  if (/signup.*disabled|signups not allowed/i.test(message)) return 'Đăng ký mới đang bị tắt. Vui lòng liên hệ quản trị viên.';
+  if (/password.*(weak|short)|at least \d+ characters/i.test(message)) return 'Mật khẩu chưa đủ mạnh. Vui lòng dùng ít nhất 6 ký tự.';
+  if (/email_address_invalid|invalid email/i.test(message)) return 'Tên đăng nhập không hợp lệ.';
   return message;
+}
+
+export function isAuthRateLimitError(message: string): boolean {
+  return /thao tác quá nhanh|rate limit|too many requests|429|for security purposes|only request this once/i.test(message);
 }
 
 function defaultPreferencesRow(userId: string) {

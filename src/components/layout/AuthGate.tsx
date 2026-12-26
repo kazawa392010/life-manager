@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Compass, Loader2, Waves } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { isAuthRateLimitError } from '../../lib/dataClient/supabase';
 import { SceneDecor } from './SceneDecor';
 
 function Brand() {
@@ -85,9 +86,21 @@ function SupabaseAuthScreen() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cooldown, setCooldown] = useState(0);
+  const submitInFlight = useRef(false);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setCooldown((current) => Math.max(0, current - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldown > 0]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (submitInFlight.current || cooldown > 0) return;
+    submitInFlight.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -98,8 +111,11 @@ function SupabaseAuthScreen() {
       }
       await reloadUser();
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      const message = err instanceof Error ? err.message : String(err);
+      setError(message);
+      if (isAuthRateLimitError(message)) setCooldown(60);
     } finally {
+      submitInFlight.current = false;
       setBusy(false);
     }
   }
@@ -112,15 +128,23 @@ function SupabaseAuthScreen() {
         <div className="tab-bar mb-4">
           <button
             className={`tab-btn flex-1 ${mode === 'signin' ? 'tab-btn-active' : ''}`}
-            onClick={() => setMode('signin')}
+            onClick={() => {
+              setMode('signin');
+              setError(null);
+            }}
             type="button"
+            disabled={busy || cooldown > 0}
           >
             Đăng nhập
           </button>
           <button
             className={`tab-btn flex-1 ${mode === 'signup' ? 'tab-btn-active' : ''}`}
-            onClick={() => setMode('signup')}
+            onClick={() => {
+              setMode('signup');
+              setError(null);
+            }}
             type="button"
+            disabled={busy || cooldown > 0}
           >
             Đăng ký
           </button>
@@ -134,7 +158,9 @@ function SupabaseAuthScreen() {
             autoComplete="username"
             pattern="[A-Za-z0-9_.-]+"
             title="Tên đăng nhập chỉ gồm chữ, số, dấu chấm, dấu gạch dưới hoặc dấu gạch ngang"
+            maxLength={32}
             required
+            disabled={busy || cooldown > 0}
           />
           <input
             className="input"
@@ -145,11 +171,17 @@ function SupabaseAuthScreen() {
             autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
             required
             minLength={6}
+            maxLength={72}
+            disabled={busy || cooldown > 0}
           />
           {error && <p className="text-sm text-danger">{error}</p>}
-          <button type="submit" className="btn-primary w-full" disabled={busy}>
+          <button type="submit" className="btn-primary w-full" disabled={busy || cooldown > 0}>
             {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-            {mode === 'signin' ? 'Đăng nhập' : 'Tạo tài khoản'}
+            {cooldown > 0
+              ? `Thử lại sau ${cooldown}s`
+              : mode === 'signin'
+                ? 'Đăng nhập'
+                : 'Tạo tài khoản'}
           </button>
         </form>
       </div>
