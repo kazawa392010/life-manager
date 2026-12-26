@@ -24,11 +24,11 @@ import type {
 } from '../../types';
 import { addDaysISO, compareISODate } from '../dates';
 
-const MAX_TASKS = 40;
-const MAX_OCCURRENCES = 60;
-const MAX_GOALS = 20;
-const MAX_MILESTONES_PER_GOAL = 10;
-const MOTIVATION_FIELD_MAX = 400;
+const MAX_TASKS = 20;
+const MAX_OCCURRENCES = 24;
+const MAX_GOALS = 10;
+const MAX_MILESTONES_PER_GOAL = 5;
+const MOTIVATION_FIELD_MAX = 200;
 
 export interface AiContextTask {
   id: string;
