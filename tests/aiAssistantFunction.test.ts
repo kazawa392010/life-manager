@@ -148,7 +148,7 @@ describe('Cloudflare AI Pages Function — model routing', () => {
     expect(res.status).toBe(200);
     expect((await res.json()).modelUsed).toBe('openai/gpt-oss-20b');
     expect(groq).toHaveBeenCalledTimes(1);
-    const requestBody = JSON.parse(String(groq.mock.calls[0]?.[1] ?? '{}'));
+    const requestBody = JSON.parse(String(groq.mock.calls[0]?.[1]?.body ?? '{}'));
     expect(requestBody.model).toBe('openai/gpt-oss-20b');
     expect(requestBody.reasoning_effort).toBe('low');
     expect(requestBody.include_reasoning).toBe(false);
@@ -163,7 +163,7 @@ describe('Cloudflare AI Pages Function — model routing', () => {
     }));
     expect(res.status).toBe(200);
     expect((await res.json()).modelUsed).toBe('openai/gpt-oss-20b');
-    const requestBody = JSON.parse(String(groq.mock.calls[0]?.[1] ?? '{}'));
+    const requestBody = JSON.parse(String(groq.mock.calls[0]?.[1]?.body ?? '{}'));
     expect(requestBody.model).toBe('openai/gpt-oss-20b');
     expect(requestBody.max_completion_tokens).toBe(1200);
   });
@@ -174,7 +174,7 @@ describe('Cloudflare AI Pages Function — model routing', () => {
     const res = await onRequestPost(context({ message, context: VALID_CONTEXT }));
     expect(res.status).toBe(200);
     expect((await res.json()).modelUsed).toBe('openai/gpt-oss-120b');
-    const requestBody = JSON.parse(String(groq.mock.calls[0]?.[1] ?? '{}'));
+    const requestBody = JSON.parse(String(groq.mock.calls[0]?.[1]?.body ?? '{}'));
     expect(requestBody.model).toBe('openai/gpt-oss-120b');
     expect(requestBody.reasoning_effort).toBe('medium');
     expect(requestBody.max_completion_tokens).toBe(1800);
@@ -187,8 +187,8 @@ describe('Cloudflare AI Pages Function — model routing', () => {
     expect(res.status).toBe(200);
     expect((await res.json()).modelUsed).toBe('openai/gpt-oss-20b');
     expect(groq).toHaveBeenCalledTimes(2);
-    const first = JSON.parse(String(groq.mock.calls[0]?.[1] ?? '{}'));
-    const second = JSON.parse(String(groq.mock.calls[1]?.[1] ?? '{}'));
+    const first = JSON.parse(String(groq.mock.calls[0]?.[1]?.body ?? '{}'));
+    const second = JSON.parse(String(groq.mock.calls[1]?.[1]?.body ?? '{}'));
     expect(first.model).toBe('openai/gpt-oss-120b');
     expect(second.model).toBe('openai/gpt-oss-20b');
   });
@@ -198,7 +198,7 @@ describe('Cloudflare AI Pages Function — model routing', () => {
     const res = await onRequestPost(context({ message: 'Chào bạn', context: VALID_CONTEXT }));
     expect(res.status).toBe(429);
     expect(groq).toHaveBeenCalledTimes(1);
-    const requestBody = JSON.parse(String(groq.mock.calls[0]?.[1] ?? '{}'));
+    const requestBody = JSON.parse(String(groq.mock.calls[0]?.[1]?.body ?? '{}'));
     expect(requestBody.model).toBe('openai/gpt-oss-20b');
   });
 });
