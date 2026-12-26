@@ -46,7 +46,8 @@ const ACTION_INTENT_PATTERN =
   /\b(tạo|thêm|sửa|cập nhật|xóa|xoá|dời|chuyển|hoàn thành|đánh dấu|lập lịch|chia nhỏ|chia mục tiêu|lưu|thực hiện|thiết lập|đặt lịch|create|add|update|delete|remove|schedule|reschedule|mark as done)\b/i;
 
 const STRONG_COMPLEXITY_PATTERNS = [
-  /phân tích\s+(?:chuyên sâu|toàn diện|đa chiều)/i,
+  /phân tích\s+(?:chuyên sâu|toàn diện|đa chiều|xu hướng|nguyên nhân|tác động|rủi ro|hiệu quả|dữ liệu)/i,
+  /so sánh.{0,140}(?:với|và)/i,
   /thiết kế\s+(?:kiến trúc|giải pháp|hệ thống)/i,
   /đánh giá\s+(?:toàn diện|đa chiều|rủi ro)/i,
   /so sánh.{0,120}(?:ưu điểm|nhược điểm|chi phí|rủi ro|hiệu quả|tác động)/i,
