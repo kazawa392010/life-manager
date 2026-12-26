@@ -1,0 +1,16 @@
+node_modules
+dist
+dist-ssr
+.env
+.env.local
+.netlify
+*.local
+.DS_Store
+coverage
+*.log
+*.tsbuildinfo
+# tsconfig.node.json compiles vite.config.ts/vitest.config.ts in-place for
+# typechecking (no separate outDir) — noEmit stops new ones from being
+# generated, this just guards against it slipping back in by accident.
+/vite.config.js
+/vitest.config.js

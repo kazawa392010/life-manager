@@ -1,0 +1,256 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ===========================================================================
+   Theme tokens. Each [data-theme] sets an atmosphere (background, surfaces,
+   accent pair); [data-mode] sets dark/light. Themes are real places, not just
+   recolored defaults: ocean (teal lagoon / deep night sea), sky (dawn over
+   open sky), cosmos (violet nebula), forest (sunlit canopy), custom
+   (user-uploaded background, see CustomBackgroundSettings).
+   =========================================================================== */
+
+:root {
+  --color-success: 52 199 89;
+  --color-warning: 245 158 11;
+  --color-danger: 239 68 68;
+}
+
+/* --- Dark mode, per theme --- */
+[data-mode='dark'][data-theme='ocean'] {
+  --color-bg: 7 26 38;
+  --color-surface: 13 39 56;
+  --color-surface-2: 18 51 73;
+  --color-border: 29 74 99;
+  --color-text: 231 244 251;
+  --color-muted: 143 180 196;
+  --color-accent: 45 212 191;
+  --color-accent-2: 56 189 248;
+  --color-shadow: 2 10 16;
+}
+
+[data-mode='dark'][data-theme='sky'] {
+  --color-bg: 18 26 46;
+  --color-surface: 24 34 54;
+  --color-surface-2: 32 45 70;
+  --color-border: 47 63 92;
+  --color-text: 238 242 251;
+  --color-muted: 154 168 196;
+  --color-accent: 122 166 255;
+  --color-accent-2: 255 180 84;
+  --color-shadow: 5 8 20;
+}
+
+[data-mode='dark'][data-theme='cosmos'] {
+  --color-bg: 11 7 34;
+  --color-surface: 20 15 48;
+  --color-surface-2: 28 21 64;
+  --color-border: 52 42 92;
+  --color-text: 236 231 251;
+  --color-muted: 168 156 199;
+  --color-accent: 167 139 250;
+  --color-accent-2: 244 114 182;
+  --color-shadow: 4 2 16;
+}
+
+[data-mode='dark'][data-theme='forest'] {
+  --color-bg: 8 24 17;
+  --color-surface: 16 38 25;
+  --color-surface-2: 22 52 32;
+  --color-border: 36 74 51;
+  --color-text: 228 243 232;
+  --color-muted: 147 183 160;
+  --color-accent: 74 222 128;
+  --color-accent-2: 234 179 8;
+  --color-shadow: 2 12 7;
+}
+
+[data-mode='dark'][data-theme='custom'] {
+  --color-bg: 11 11 18;
+  --color-surface: 21 21 31;
+  --color-surface-2: 29 29 42;
+  --color-border: 43 43 60;
+  --color-text: 237 237 242;
+  --color-muted: 163 163 180;
+  --color-accent: 90 169 230;
+  --color-accent-2: 240 201 84;
+  --color-shadow: 0 0 0;
+}
+
+/* --- Light mode, per theme --- */
+[data-mode='light'][data-theme='ocean'] {
+  --color-bg: 231 245 246;
+  --color-surface: 255 255 255;
+  --color-surface-2: 217 238 240;
+  --color-border: 179 221 225;
+  --color-text: 11 46 56;
+  --color-muted: 71 108 118;
+  --color-accent: 13 148 136;
+  --color-accent-2: 2 132 199;
+  --color-shadow: 15 60 68;
+}
+[data-mode='light'][data-theme='sky'] {
+  --color-bg: 238 243 252;
+  --color-surface: 255 255 255;
+  --color-surface-2: 221 230 250;
+  --color-border: 192 209 245;
+  --color-text: 27 37 64;
+  --color-muted: 85 99 133;
+  --color-accent: 47 97 212;
+  --color-accent-2: 207 122 20;
+  --color-shadow: 20 30 70;
+}
+[data-mode='light'][data-theme='cosmos'] {
+  --color-bg: 244 240 252;
+  --color-surface: 255 255 255;
+  --color-surface-2: 231 222 252;
+  --color-border: 210 194 245;
+  --color-text: 37 26 66;
+  --color-muted: 103 88 138;
+  --color-accent: 124 58 237;
+  --color-accent-2: 219 39 119;
+  --color-shadow: 40 24 80;
+}
+[data-mode='light'][data-theme='forest'] {
+  --color-bg: 236 249 238;
+  --color-surface: 255 255 255;
+  --color-surface-2: 219 242 223;
+  --color-border: 184 227 193;
+  --color-text: 16 41 26;
+  --color-muted: 72 112 84;
+  --color-accent: 22 163 74;
+  --color-accent-2: 180 83 9;
+  --color-shadow: 10 40 22;
+}
+[data-mode='light'][data-theme='custom'] {
+  --color-bg: 247 247 250;
+  --color-surface: 255 255 255;
+  --color-surface-2: 236 236 243;
+  --color-border: 217 217 228;
+  --color-text: 26 26 34;
+  --color-muted: 92 92 112;
+  --color-accent: 37 99 235;
+  --color-accent-2: 180 83 9;
+  --color-shadow: 20 20 36;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-bg text-text font-body antialiased;
+  background-image:
+    radial-gradient(ellipse 900px 560px at 8% -8%, rgb(var(--color-accent) / 0.18), transparent 60%),
+    radial-gradient(ellipse 700px 520px at 100% 10%, rgb(var(--color-accent-2) / 0.14), transparent 55%),
+    radial-gradient(ellipse 800px 700px at 15% 115%, rgb(var(--color-accent) / 0.1), transparent 60%),
+    radial-gradient(ellipse 760px 620px at 100% 100%, rgb(var(--color-accent-2) / 0.1), transparent 55%);
+  background-attachment: fixed;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+h1, h2, h3, h4 {
+  @apply font-sans;
+}
+
+::selection {
+  @apply bg-accent/30;
+}
+
+/* Page title — the one confident display moment per page. */
+.page-title {
+  @apply text-[1.7rem] font-bold leading-tight tracking-tight font-sans text-text;
+}
+
+/* Section label — replaces tracked-out ALL-CAPS eyebrows with a quiet marker
+   that still reads as structure, not decoration. Color (text-muted /
+   text-danger / ...) is supplied by the caller. */
+.section-label {
+  @apply relative flex items-center gap-2 text-[13px] font-semibold tracking-tight;
+}
+.section-label::before {
+  content: '';
+  @apply h-3.5 w-1 shrink-0 rounded-full bg-current opacity-70;
+}
+
+/* Decorative scene layer (waves / stars / leaves) — purely cosmetic, inert to
+   pointer events, and skipped entirely when the user prefers reduced motion. */
+.scene-decor {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+.card {
+  @apply relative rounded-xl2 border border-border/70 shadow-card backdrop-blur-md transition-shadow duration-200 hover:shadow-card-lg;
+  background-image: linear-gradient(165deg, rgb(var(--color-surface) / 0.92), rgb(var(--color-surface2) / 0.55));
+}
+.card::after {
+  content: '';
+  @apply pointer-events-none absolute inset-0 rounded-xl2 shadow-inner-top;
+}
+
+/* A quieter sibling of .card for nested/secondary surfaces that shouldn't
+   compete with the page's primary cards (e.g. a row inside a card). */
+.card-soft {
+  @apply rounded-xl border border-border/50 bg-surface2/50;
+}
+
+.btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 font-medium tracking-tight transition-all duration-150 active:scale-[0.97] disabled:opacity-50 disabled:pointer-events-none;
+}
+.btn-primary {
+  @apply btn text-white shadow-glow-sm hover:shadow-glow hover:-translate-y-px;
+  background-image: linear-gradient(135deg, rgb(var(--color-accent)), rgb(var(--color-accent-2)));
+}
+.btn-secondary {
+  @apply btn border border-border bg-surface2/80 text-text hover:border-accent/40 hover:bg-surface2;
+}
+.btn-ghost {
+  @apply btn text-muted hover:bg-surface2/70 hover:text-text;
+}
+.btn-danger {
+  @apply btn bg-danger text-white hover:brightness-110;
+}
+
+.input {
+  @apply w-full rounded-xl border border-border bg-surface/70 px-3.5 py-2.5 text-text placeholder:text-muted/70 transition-shadow focus:border-accent/60 focus:outline-none focus:ring-4 focus:ring-accent/15;
+}
+
+.badge {
+  @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold tracking-tight;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 18%, transparent);
+}
+
+/* Scrollable pill tab bar (Tasks / Analytics range switchers). */
+.tab-bar {
+  @apply flex gap-1 overflow-x-auto rounded-xl border border-border/60 bg-surface/60 p-1 text-sm backdrop-blur-md;
+}
+.tab-btn {
+  @apply shrink-0 rounded-lg px-3.5 py-1.5 font-semibold tracking-tight text-muted transition-colors hover:text-text;
+}
+.tab-btn-active {
+  @apply text-white shadow-glow-sm;
+  background-image: linear-gradient(135deg, rgb(var(--color-accent)), rgb(var(--color-accent-2)));
+}
+
+/* Friendly empty state. */
+.empty-state {
+  @apply card flex flex-col items-center gap-3 px-6 py-10 text-center;
+}
+.empty-state-icon {
+  @apply flex h-12 w-12 items-center justify-center rounded-full text-accent;
+  background-image: linear-gradient(135deg, rgb(var(--color-accent) / 0.18), rgb(var(--color-accent-2) / 0.18));
+}
