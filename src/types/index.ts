@@ -312,11 +312,11 @@ export type BackendMode = 'local' | 'supabase';
 
 // ===========================================================================
 // AI assistant (Phase 2). The model never writes data directly — it can only
-// *propose* one of these action types, which the client validates against
-// `ALLOWED_AI_ACTIONS` (src/lib/ai/actions.ts), shows to the user for
-// explicit approval, and then executes through the exact same DataClient
-// methods used everywhere else in the app (so recurrence/validation/progress
-// logic is never duplicated for the AI path). See `activity_logs` below.
+// return one of these action types, which the client validates against
+// `ALLOWED_AI_ACTIONS` (src/lib/ai/actions.ts), then executes through the
+// exact same DataClient methods used everywhere else in the app (so
+// recurrence/validation/progress logic is never duplicated for the AI path).
+// See `activity_logs` below.
 // ===========================================================================
 
 export const ALLOWED_AI_ACTIONS = [
@@ -333,11 +333,11 @@ export const ALLOWED_AI_ACTIONS = [
 
 export type AiActionType = (typeof ALLOWED_AI_ACTIONS)[number];
 
-/** An action proposed by the AI, already structurally validated (see
- * src/lib/ai/actions.ts) but NOT yet applied to any data. */
+/** An action returned by the AI and structurally validated (see
+ * src/lib/ai/actions.ts) before the client applies it through DataClient. */
 export interface AiAction {
   type: AiActionType;
-  /** Short Vietnamese description shown to the user before they approve it. */
+  /** Short Vietnamese description shown while the client applies the action. */
   summary: string;
   payload: Record<string, unknown>;
 }
