@@ -19,7 +19,25 @@ vi.mock('web-push', () => ({
   },
 }));
 
-import { handler } from '../netlify/functions/notify-scheduled';
+import { onRequestPost as pagesNotifyHandler } from '../functions/api/notify-scheduled';
+
+async function handler() {
+  return pagesNotifyHandler({
+    request: new Request('https://life-manager.test/api/notify-scheduled', {
+      method: 'POST',
+      headers: { authorization: 'Bearer test-scheduler-secret' },
+    }),
+    env: {
+      SUPABASE_URL: process.env.SUPABASE_URL,
+      SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
+      VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY,
+      VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY,
+      VAPID_SUBJECT: process.env.VAPID_SUBJECT,
+      NOTIFY_USER_BATCH_LIMIT: process.env.NOTIFY_USER_BATCH_LIMIT,
+      SCHEDULER_SECRET: 'test-scheduler-secret',
+    },
+  });
+}
 
 // --- A minimal fake of the chainable supabase-js query builder --------------
 // Every method (select/eq/gte/lte/limit/upsert/update/delete) just returns
@@ -164,15 +182,15 @@ describe('notify-scheduled handler — configuration gate', () => {
   it('returns 501 honestly when Supabase env vars are missing', async () => {
     delete process.env.SUPABASE_URL;
     const res = await handler();
-    expect(res.statusCode).toBe(501);
-    expect(JSON.parse(res.body).error).toMatch(/SUPABASE_URL/);
+    expect(res.status).toBe(501);
+    expect(await res.json().error).toMatch(/SUPABASE_URL/);
   });
 
   it('returns 501 honestly when VAPID env vars are missing', async () => {
     delete process.env.VAPID_PRIVATE_KEY;
     const res = await handler();
-    expect(res.statusCode).toBe(501);
-    expect(JSON.parse(res.body).error).toMatch(/VAPID/);
+    expect(res.status).toBe(501);
+    expect(await res.json().error).toMatch(/VAPID/);
     expect(webpushSetVapidMock).not.toHaveBeenCalled();
   });
 });
@@ -188,8 +206,8 @@ describe('notify-scheduled handler — one user, nothing due', () => {
     });
 
     const res = await handler();
-    expect(res.statusCode).toBe(200);
-    const body = JSON.parse(res.body);
+    expect(res.status).toBe(200);
+    const body = await res.json();
     expect(body.usersProcessed).toBe(1);
     expect(body.notificationsCreated).toBe(0);
     expect(body.pushSent).toBe(0);
@@ -228,8 +246,8 @@ describe('notify-scheduled handler — one user, one overdue task, one subscript
     webpushSendMock.mockResolvedValue(undefined);
 
     const res = await handler();
-    expect(res.statusCode).toBe(200);
-    const body = JSON.parse(res.body);
+    expect(res.status).toBe(200);
+    const body = await res.json();
     expect(body.notificationsCreated).toBe(1);
     expect(body.pushSent).toBe(1);
     expect(body.pushFailed).toBe(0);
@@ -278,7 +296,7 @@ describe('notify-scheduled handler — one user, one overdue task, one subscript
     webpushSendMock.mockRejectedValue(err);
 
     const res = await handler();
-    const body = JSON.parse(res.body);
+    const body = await res.json();
     expect(body.pushSent).toBe(0);
     expect(body.pushFailed).toBe(0);
     expect(body.expiredSubscriptionsRemoved).toBe(1);
@@ -315,7 +333,7 @@ describe('notify-scheduled handler — one user, one overdue task, one subscript
     webpushSendMock.mockRejectedValue(err);
 
     const res = await handler();
-    const body = JSON.parse(res.body);
+    const body = await res.json();
     expect(body.pushSent).toBe(0);
     expect(body.pushFailed).toBe(1);
     expect(body.expiredSubscriptionsRemoved).toBe(0);
@@ -341,7 +359,7 @@ describe('notify-scheduled handler — cursor pagination (Phase 4 tech debt)', (
     });
 
     const res = await handler();
-    expect(res.statusCode).toBe(200);
+    expect(res.status).toBe(200);
 
     const prefsChain = dbMock.chainsByTable['user_preferences'][0];
     expect(prefsChain.order).toHaveBeenCalledWith('user_id', { ascending: true });
@@ -409,8 +427,8 @@ describe('notify-scheduled handler — resilience across users', () => {
     });
 
     const res = await handler();
-    expect(res.statusCode).toBe(200);
-    const body = JSON.parse(res.body);
+    expect(res.status).toBe(200);
+    const body = await res.json();
     expect(body.notificationsCreated).toBe(0);
     expect(body.errors.length).toBe(1);
     expect(body.errors[0]).toMatch(/boom: tasks unavailable/);
