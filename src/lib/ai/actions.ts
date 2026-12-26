@@ -2,14 +2,11 @@
 // AI action allowlist + structural validation (feature_8_ai_assistant /
 // ai_action_security).
 //
-// This is the ONE place the set of actions the AI may ever propose is
-// defined, and the ONE place each action's payload shape is validated. Both
-// `netlify/functions/ai-assistant.ts` (server side, validates the model's
-// raw JSON before it ever reaches the client) and the frontend assistant
-// feature (`src/features/assistant/`, re-validates before executing)  import
-// this exact module — there is no second copy of this logic to drift out of
-// sync, unlike the recurrence engine's known SQL/TypeScript duplication
-// (see PROJECT_STATUS.md "Nợ kỹ thuật").
+// This is the ONE place the set of actions the AI may return is defined,
+// and the ONE place each action's payload shape is validated. Both the
+// Cloudflare Pages Function (server side, validates raw model JSON before it
+// reaches the client) and the frontend assistant feature re-validate against
+// this exact module, so the two sides cannot silently drift out of sync.
 //
 // The model's output is NEVER trusted as-is: `validateAiAction` is the only
 // way a raw object coming back from Groq is allowed to become an `AiAction`
