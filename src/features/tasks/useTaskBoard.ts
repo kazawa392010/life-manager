@@ -58,9 +58,12 @@ export function useTaskBoard(daysBack = 60, daysForward = 60) {
     .map(withTask)
     .filter((o): o is OccurrenceWithTask => o !== null);
 
-  async function createTask(input: Parameters<typeof dataClient.createTask>[0]) {
-    await dataClient.createTask(input);
+  async function createTask(input: Parameters<typeof dataClient.createTask>[0]): Promise<Task> {
+    // Return the row returned by the data client. Supabase's implementation
+    // uses INSERT ... SELECT ... SINGLE, so callers can confirm persistence.
+    const created = await dataClient.createTask(input);
     await refresh();
+    return created;
   }
   async function updateTask(id: string, patch: Partial<Task>) {
     await dataClient.updateTask(id, patch);

@@ -217,6 +217,29 @@ describe('Cloudflare AI Pages Function — routing classifier and abuse guard', 
     expect(classifyRequestComplexity('Không tạo lịch mới nhé.').isActionRequest).toBe(false);
   });
 
+  it('never claims a task was created when the model returns no valid write action', async () => {
+    stubGroqFetch([
+      response(200, {
+        choices: [{
+          message: {
+            content: JSON.stringify({
+              reply: 'Đã tạo công việc cho bạn!',
+              actions: [],
+            }),
+          },
+        }],
+      }),
+    ]);
+    const res = await onRequestPost(context({
+      message: 'Hãy tạo một công việc tên Đọc sách cho hôm nay.',
+      context: VALID_CONTEXT,
+    }));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.actions).toEqual([]);
+    expect(body.reply).toContain('Mình chưa tạo hoặc lưu công việc nào');
+  });
+
   it('strips model-generated write actions from ordinary chat responses', async () => {
     const fakeAction = {
       type: 'create_task',
