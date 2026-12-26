@@ -31,6 +31,10 @@ export function useAssistant() {
       if (!user) return;
       let status: 'applied' | 'error' = 'applied';
       let message = '';
+      let scheduleCreated = 0;
+      const scheduleTotal = action.type === 'create_schedule' && Array.isArray(action.payload.tasks)
+        ? action.payload.tasks.length
+        : 0;
 
       try {
         switch (action.type) {
@@ -79,6 +83,7 @@ export function useAssistant() {
             const tasksPayload = Array.isArray(action.payload.tasks) ? (action.payload.tasks as Record<string, unknown>[]) : [];
             for (const t of tasksPayload) {
               await taskBoard.createTask(buildTaskCreateInput(t, user.id, tz));
+              scheduleCreated += 1;
             }
             message = `Đã tạo ${tasksPayload.length} công việc theo lịch đề xuất.`;
             break;
@@ -95,17 +100,26 @@ export function useAssistant() {
             throw new Error('Loại hành động không được hỗ trợ.');
         }
 
-        await dataClient.logActivity({
-          userId: user.id,
-          source: 'ai',
-          action: action.type,
-          entityType: null,
-          entityId: null,
-          details: { summary: action.summary, payload: action.payload },
-        });
+        // Audit logging is secondary: a failed log must not make a successful
+        // task/goal write look failed and tempt a duplicate retry.
+        try {
+          await dataClient.logActivity({
+            userId: user.id,
+            source: 'ai',
+            action: action.type,
+            entityType: null,
+            entityId: null,
+            details: { summary: action.summary, payload: action.payload },
+          });
+        } catch {
+          message += ' (Thao tác đã lưu, nhưng nhật ký hoạt động chưa cập nhật được.)';
+        }
       } catch (e) {
         status = 'error';
-        message = e instanceof Error ? e.message : String(e);
+        const errorMessage = e instanceof Error ? e.message : String(e);
+        message = action.type === 'create_schedule' && scheduleCreated > 0
+          ? `Đã tạo ${scheduleCreated}/${scheduleTotal} công việc trước khi gặp lỗi: ${errorMessage}`
+          : errorMessage;
       }
 
       setMessages((prev) =>
