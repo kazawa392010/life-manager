@@ -183,14 +183,14 @@ describe('notify-scheduled handler — configuration gate', () => {
     delete process.env.SUPABASE_URL;
     const res = await handler();
     expect(res.status).toBe(501);
-    expect(await res.json().error).toMatch(/SUPABASE_URL/);
+    expect((await res.json()).error).toMatch(/SUPABASE_URL/);
   });
 
   it('returns 501 honestly when VAPID env vars are missing', async () => {
     delete process.env.VAPID_PRIVATE_KEY;
     const res = await handler();
     expect(res.status).toBe(501);
-    expect(await res.json().error).toMatch(/VAPID/);
+    expect((await res.json()).error).toMatch(/VAPID/);
     expect(webpushSetVapidMock).not.toHaveBeenCalled();
   });
 });
