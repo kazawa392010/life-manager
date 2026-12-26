@@ -22,6 +22,9 @@ import { ALLOWED_AI_ACTIONS, type AiAction, type AiActionRejection, type AiActio
 export { ALLOWED_AI_ACTIONS };
 export type { AiAction, AiActionRejection, AiActionType };
 
+export const MAX_AI_ACTIONS_PER_RESPONSE = 5;
+export const MAX_SCHEDULE_TASKS_PER_ACTION = 5;
+
 const TASK_KINDS = ['one_off', 'daily', 'weekly', 'custom_days', 'date_range'] as const;
 const PRIORITIES = ['low', 'medium', 'high', 'urgent'] as const;
 const GOAL_TIMEFRAMES = ['short', 'medium', 'long'] as const;
@@ -183,8 +186,8 @@ const PAYLOAD_VALIDATORS: Record<AiActionType, PayloadValidator> = {
     if (!Array.isArray(p.tasks) || p.tasks.length === 0) {
       return { ok: false, reason: 'Trường "tasks" phải là một mảng không rỗng các công việc đề xuất.' };
     }
-    if (p.tasks.length > 20) {
-      return { ok: false, reason: 'Không thể đề xuất quá 20 công việc trong một lần lập lịch.' };
+    if (p.tasks.length > MAX_SCHEDULE_TASKS_PER_ACTION) {
+      return { ok: false, reason: `Mỗi lượt chỉ có thể đề xuất tối đa ${MAX_SCHEDULE_TASKS_PER_ACTION} công việc; hãy chia lịch thành các nhóm nhỏ.` };
     }
     const validatedTasks: Record<string, unknown>[] = [];
     for (const [i, raw] of p.tasks.entries()) {
@@ -247,11 +250,21 @@ export function validateAiAction(raw: unknown): { action: AiAction } | { rejecti
 
 /** Validates a whole `actions` array from a model response, never throwing.
  * Order of `actions`/`rejections` in the output matches the input order. */
-export function validateAiActionList(raw: unknown): { actions: AiAction[]; rejections: AiActionRejection[] } {
+export function validateAiActionList(
+  raw: unknown,
+  maxActions = MAX_AI_ACTIONS_PER_RESPONSE,
+): { actions: AiAction[]; rejections: AiActionRejection[] } {
   const list = Array.isArray(raw) ? raw : [];
   const actions: AiAction[] = [];
   const rejections: AiActionRejection[] = [];
-  for (const item of list) {
+  for (const [index, item] of list.entries()) {
+    if (index >= maxActions) {
+      rejections.push({
+        type: 'unknown',
+        reason: `Đã giới hạn ${maxActions} thao tác trong một lượt để đề xuất ngắn, dễ kiểm tra và thực hiện an toàn hơn.`,
+      });
+      break;
+    }
     const result = validateAiAction(item);
     if ('action' in result) actions.push(result.action);
     else rejections.push(result.rejection);
