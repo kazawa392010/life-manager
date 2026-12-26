@@ -43,7 +43,7 @@ const COMPLEX_MAX_COMPLETION_TOKENS = 1800;
 const GROQ_CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions';
 
 const ACTION_INTENT_PATTERN =
-  /\b(tạo|thêm|sửa|cập nhật|xóa|xoá|dời|chuyển|hoàn thành|đánh dấu|lập lịch|chia nhỏ|chia mục tiêu|lưu|thực hiện|thiết lập|đặt lịch|create|add|update|delete|remove|schedule|reschedule|mark as done)\b/i;
+  /\b(tạo|thêm|sửa|cập nhật|xóa|xoá|dời|chuyển|hoàn thành|lập lịch|chia nhỏ|chia mục tiêu|lưu|thực hiện|thiết lập|create|add|update|delete|remove|schedule|reschedule|mark as done)\b|đánh dấu|đặt lịch/i;
 
 const STRONG_COMPLEXITY_PATTERNS = [
   /phân tích\s+(?:chuyên sâu|toàn diện|đa chiều|xu hướng|nguyên nhân|tác động|rủi ro|hiệu quả|dữ liệu)/i,
