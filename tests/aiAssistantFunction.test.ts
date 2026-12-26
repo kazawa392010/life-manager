@@ -140,6 +140,8 @@ describe('ai-assistant handler — happy path', () => {
     const request = JSON.parse(fetchMock.mock.calls[0][1].body);
     expect(request.model).toBe('openai/gpt-oss-20b');
     expect(request.reasoning_effort).toBe('low');
+    expect(request.include_reasoning).toBe(false);
+    expect(request).not.toHaveProperty('reasoning_format');
     expect(request.max_completion_tokens).toBe(640);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
