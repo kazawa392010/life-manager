@@ -363,7 +363,7 @@ export interface AiChatMessage {
   actions?: AiAction[];
   /** Keyed by the action's position within `actions` (not by object
    * identity, which would be fragile) — tracks whether/how each proposed
-   * action was resolved once the user acts on it. */
+   * action completed automatically or failed during execution. */
   actionResults?: Record<number, AiActionResult>;
   createdAt: ISODateTime;
 }
