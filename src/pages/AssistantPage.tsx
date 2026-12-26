@@ -5,7 +5,7 @@ import { ChatBubble } from '../features/assistant/ChatBubble';
 import { useAssistant } from '../features/assistant/useAssistant';
 
 export default function AssistantPage() {
-  const { messages, sending, error, dataLoading, sendMessage, applyAction, goals } = useAssistant();
+  const { messages, sending, error, dataLoading, sendMessage, goals } = useAssistant();
   const [draft, setDraft] = useState('');
   const [searchParams, setSearchParams] = useSearchParams();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -56,8 +56,7 @@ export default function AssistantPage() {
           <Bot className="h-6 w-6 text-accent" /> Trợ lý AI
         </h1>
         <p className="text-sm text-muted">
-          Hỏi han, nhờ lập lịch, chia mục tiêu thành bước nhỏ, hoặc xin một bản phân tích. AI chỉ <strong>đề xuất</strong> — mọi
-          thay đổi dữ liệu đều cần bạn bấm xác nhận.
+          Trò chuyện, lập lịch, tạo công việc và chia mục tiêu thành bước nhỏ. Các thao tác được hỗ trợ sẽ tự động cập nhật dữ liệu của bạn.
         </p>
       </header>
 
@@ -86,7 +85,7 @@ export default function AssistantPage() {
           </div>
         )}
         {messages.map((m) => (
-          <ChatBubble key={m.id} message={m} onApplyAction={(idx) => applyAction(m.id, idx, m.actions![idx])} />
+          <ChatBubble key={m.id} message={m} />
         ))}
         {sending && <p className="text-xs text-muted">Trợ lý đang soạn trả lời…</p>}
       </div>
