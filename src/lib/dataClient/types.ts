@@ -27,11 +27,9 @@ export interface DataClient {
 
   // --- Auth -----------------------------------------------------------
   getCurrentUser(): Promise<AuthUser | null>;
-  /** The current session's JWT access token, or null when there isn't one
-   * (always null in local-demo mode — there is no real auth session to
-   * hand out). Used only by the Phase 2 assistant feature, to let the
-   * ai-assistant Netlify function verify the caller when it's wired to a
-   * real Supabase project (see netlify/functions/README.md). */
+  /** Current Supabase session JWT for the Cloudflare Pages AI endpoint.
+   * Returns null in local-demo mode; the protected remote AI endpoint requires
+   * a real authenticated Supabase session. */
   getAccessToken(): Promise<string | null>;
   signInOrCreateLocalProfile(displayName: string, email?: string): Promise<AuthUser>;
   signInWithPassword(username: string, password: string): Promise<AuthUser>;

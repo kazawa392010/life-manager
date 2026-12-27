@@ -41,6 +41,7 @@ export function TaskFormModal({
     initial?.estimatedDurationMinutes?.toString() ?? '',
   );
   const [dueDate, setDueDate] = useState(initial?.dueDate ?? '');
+  const [dailyDueTime, setDailyDueTime] = useState(initial?.recurrence.dailyDueTime ?? '');
   const [daysOfWeek, setDaysOfWeek] = useState<number[]>(initial?.recurrence.daysOfWeek ?? []);
   const [rangeStart, setRangeStart] = useState(initial?.recurrence.rangeStart ?? todayISODate(preferences?.timezone));
   const [rangeEnd, setRangeEnd] = useState(initial?.recurrence.rangeEnd ?? '');
@@ -89,6 +90,7 @@ export function TaskFormModal({
           rangeStart: kind === 'date_range' ? rangeStart : undefined,
           rangeEnd: kind === 'date_range' ? rangeEnd : undefined,
           recurrenceEndDate: initial?.recurrence.recurrenceEndDate ?? null,
+          dailyDueTime: kind === 'one_off' ? undefined : dailyDueTime || undefined,
         },
         notification: { enabled: notifyEnabled, remindBeforeMinutes: notifyEnabled ? 15 : undefined },
         requiresEvidence,
@@ -104,7 +106,8 @@ export function TaskFormModal({
 
   return (
     <Modal title={initial ? 'Sửa công việc' : 'Thêm công việc mới'} onClose={onClose} wide>
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="flex max-h-[calc(100dvh-7.5rem)] min-h-0 flex-col gap-3 md:max-h-[75vh]">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pr-1 pb-2">
         <div>
           <label className="mb-1 block text-sm font-medium">Tên công việc</label>
           <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
@@ -214,10 +217,18 @@ export function TaskFormModal({
           </div>
         </div>
 
-        <div>
-          <label className="mb-1 block text-sm font-medium">Hạn hoàn thành (tùy chọn)</label>
-          <input className="input" type="date" value={dueDate ?? ''} onChange={(e) => setDueDate(e.target.value)} />
-        </div>
+        {kind === 'one_off' ? (
+          <div>
+            <label className="mb-1 block text-sm font-medium">Hạn hoàn thành (ngày, tùy chọn)</label>
+            <input className="input" type="date" value={dueDate ?? ''} onChange={(e) => setDueDate(e.target.value)} />
+          </div>
+        ) : (
+          <div>
+            <label className="mb-1 block text-sm font-medium">Hạn báo cáo mỗi ngày (giờ, tùy chọn)</label>
+            <input className="input" type="time" value={dailyDueTime} onChange={(e) => setDailyDueTime(e.target.value)} />
+            <p className="mt-1 text-xs text-muted">Áp dụng cho từng ngày công việc lặp lại theo múi giờ tài khoản.</p>
+          </div>
+        )}
 
         <div className="flex flex-col gap-2 rounded-xl bg-surface2 p-3">
           <label className="flex items-center gap-2 text-sm">
@@ -232,7 +243,9 @@ export function TaskFormModal({
 
         {error && <p className="text-sm text-danger">{error}</p>}
 
-        <div className="flex justify-end gap-2 pt-2">
+        </div>
+
+        <div className="sticky bottom-0 z-10 -mx-4 flex shrink-0 justify-end gap-2 border-t border-border bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:-mx-6 md:px-6">
           <button type="button" className="btn-secondary" onClick={onClose}>
             Hủy
           </button>

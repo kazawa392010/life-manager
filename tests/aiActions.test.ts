@@ -43,6 +43,17 @@ describe('validateAiAction — structural gatekeeping', () => {
     expect('rejection' in result).toBe(true);
   });
 
+  it('accepts a validated daily report time on recurring task actions', () => {
+    const result = validateAiAction({ type: 'create_task', payload: { title: 'Đọc sách', kind: 'daily', dailyDueTime: '21:30' } });
+    expect('action' in result).toBe(true);
+    if ('action' in result) expect(result.action.payload.dailyDueTime).toBe('21:30');
+  });
+
+  it('rejects malformed daily report time', () => {
+    const result = validateAiAction({ type: 'create_task', payload: { title: 'Đọc sách', kind: 'daily', dailyDueTime: '25:70' } });
+    expect('rejection' in result).toBe(true);
+  });
+
   it('rejects an invalid enum value instead of silently coercing it', () => {
     const result = validateAiAction({ type: 'create_task', payload: { title: 'x', priority: 'super-urgent' } });
     expect('rejection' in result).toBe(true);

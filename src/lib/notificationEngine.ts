@@ -6,9 +6,10 @@
 // list of notifications that *should* exist at this moment. It never sends
 // anything and never talks to a database — both the frontend hook
 // (src/features/notifications/useNotifications.ts, for in-app + foreground
-// browser notifications while the app is open) and the backend scheduled
-// function (netlify/functions/notify-scheduled.ts, for real Web Push while
-// the app is closed) call this SAME module, so the two can never drift out
+// browser notifications while the app is open) and the Cloudflare Pages
+// scheduled function (functions/api/notify-scheduled.ts, invoked by the
+// Cloudflare Cron Worker for Web Push while the app is closed) call this
+// SAME module, so the two can never drift out
 // of sync the way src/lib/recurrence.ts and the SQL RPC did (see
 // PROJECT_STATUS.md "Nợ kỹ thuật" — that mistake is deliberately not
 // repeated here).
@@ -99,12 +100,19 @@ export function buildDueNotifications(params: BuildDueNotificationsParams): Noti
   // --- overdue_task: once per day while a pending occurrence's date has passed.
   if (allow('overdue_task')) {
     for (const occ of occurrences) {
-      if (effectiveStatus(occ, today) !== 'overdue') continue;
       const task = tasksById.get(occ.taskId);
+      const deadlinePassedToday =
+        occ.occurrenceDate === today &&
+        (occ.status === 'pending' || occ.status === 'in_progress') &&
+        Boolean(task?.recurrence.dailyDueTime) &&
+        nowHHMM >= (task?.recurrence.dailyDueTime ?? '99:99');
+      if (effectiveStatus(occ, today) !== 'overdue' && !deadlinePassedToday) continue;
       out.push({
         category: 'overdue_task',
         title: 'Công việc quá hạn: ' + (task?.title ?? 'Không rõ tên'),
-        body: `Đã quá hạn từ ngày ${occ.occurrenceDate}.`,
+        body: deadlinePassedToday
+          ? `Đã quá giờ báo cáo hằng ngày (${task?.recurrence.dailyDueTime}).`
+          : `Đã quá hạn từ ngày ${occ.occurrenceDate}.`,
         relatedEntityId: occ.id,
         dedupeKey: `overdue_task:${occ.id}:${today}`,
       });

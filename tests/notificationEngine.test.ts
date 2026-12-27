@@ -156,6 +156,47 @@ describe('buildDueNotifications', () => {
     expect(upcoming[0].dedupeKey).toBe('upcoming_task:o-soon');
   });
 
+  it('fires a daily overdue notification after a recurring task report deadline', () => {
+    const today = '2026-12-27';
+    const now = new Date('2026-12-27T14:00:00+07:00');
+    const task = baseTask({
+      kind: 'daily',
+      recurrence: { kind: 'daily', dailyDueTime: '13:30' },
+    });
+    const result = buildDueNotifications({
+      now,
+      timezone: TZ,
+      prefs: basePrefs(),
+      dailyReviewTime: '23:00',
+      wakeUp: noWakeUp,
+      tasks: [task],
+      occurrences: [baseOcc({ occurrenceDate: today, status: 'pending' })],
+      goals: [],
+    });
+    const overdue = result.filter((item) => item.category === 'overdue_task');
+    expect(overdue).toHaveLength(1);
+    expect(overdue[0].body).toContain('13:30');
+    expect(overdue[0].dedupeKey).toBe(`overdue_task:o1:${today}`);
+  });
+
+  it('does not fire a daily overdue notification before its report deadline', () => {
+    const task = baseTask({
+      kind: 'daily',
+      recurrence: { kind: 'daily', dailyDueTime: '14:01' },
+    });
+    const result = buildDueNotifications({
+      now: new Date('2026-12-27T14:00:00+07:00'),
+      timezone: TZ,
+      prefs: basePrefs(),
+      dailyReviewTime: '23:00',
+      wakeUp: noWakeUp,
+      tasks: [task],
+      occurrences: [baseOcc({ occurrenceDate: '2026-12-27', status: 'pending' })],
+      goals: [],
+    });
+    expect(result.filter((item) => item.category === 'overdue_task')).toHaveLength(0);
+  });
+
   it('does not fire upcoming_task when the task has notifications disabled', () => {
     const now = new Date();
     const soon = new Date(now.getTime() + 5 * 60000).toISOString();

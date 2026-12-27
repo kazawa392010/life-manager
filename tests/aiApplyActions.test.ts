@@ -30,6 +30,12 @@ describe('buildTaskCreateInput', () => {
     expect(input.scheduledDate).toBeTruthy();
   });
 
+  it('persists the per-day report deadline for a recurring task', () => {
+    const input = buildTaskCreateInput({ title: 'Đọc sách', kind: 'daily', dailyDueTime: '21:30' }, 'u1', TZ);
+    expect(input.kind).toBe('daily');
+    expect(input.recurrence.dailyDueTime).toBe('21:30');
+  });
+
   it('keeps weekly when daysOfWeek is provided', () => {
     const input = buildTaskCreateInput({ title: 'Tập gym', kind: 'weekly', daysOfWeek: [1, 3, 5] }, 'u1', TZ);
     expect(input.kind).toBe('weekly');

@@ -1,13 +1,10 @@
 // ===========================================================================
 // Builds the bounded "context snapshot" sent to the AI backend.
 //
-// Why the frontend builds this (and the Netlify function never queries data
-// itself): in local-demo mode there is no backend at all to query — the
-// data only exists in this browser's localStorage. Building the snapshot
-// here means the exact same request shape works for both backend modes, and
-// the same DataClient methods (already tested in Phase 1) stay the single
-// source of truth for the data — nothing is re-fetched or re-derived
-// server-side.
+// The frontend builds a bounded snapshot from the active DataClient so
+// the assistant sees the same task/goal data as the rest of the application.
+// The Cloudflare Pages AI endpoint requires a valid Supabase session; local
+// demo mode intentionally has no token and therefore cannot call that endpoint.
 //
 // Every list here is capped so the prompt sent to Groq stays small and
 // bounded regardless of how much history a user has accumulated. This is
@@ -37,6 +34,7 @@ export interface AiContextTask {
   priority: Task['priority'];
   kind: Task['kind'];
   dueDate: string | null;
+  dailyDueTime: string | null;
 }
 
 export interface AiContextOccurrence {
@@ -124,6 +122,7 @@ export function buildAiContextSnapshot(args: {
     priority: t.priority,
     kind: t.kind,
     dueDate: t.dueDate ?? null,
+    dailyDueTime: t.recurrence.dailyDueTime ?? null,
   }));
 
   const activeGoalsFirst = [...goals].sort((a, b) => (a.status === 'active' ? -1 : 1) - (b.status === 'active' ? -1 : 1));

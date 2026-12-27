@@ -172,6 +172,9 @@ export function useAssistant() {
 
       try {
         const token = await dataClient.getAccessToken();
+        if (!token) {
+          throw new Error('Trợ lý AI cần phiên đăng nhập Supabase hợp lệ. Chế độ demo lưu dữ liệu trong trình duyệt không cấp token để gọi AI.');
+        }
         const res = await fetch('/api/ai-assistant', {
           method: 'POST',
           headers: {

@@ -152,7 +152,9 @@ describe('Cloudflare AI Pages Function — model routing', () => {
     expect(requestBody.model).toBe('openai/gpt-oss-20b');
     expect(requestBody.reasoning_effort).toBe('low');
     expect(requestBody.include_reasoning).toBe(false);
-    expect(requestBody.max_completion_tokens).toBe(640);
+    expect(requestBody.max_completion_tokens).toBe(2048);
+    expect(requestBody.response_format.type).toBe('json_schema');
+    expect(requestBody.response_format.json_schema.strict).toBe(true);
   });
 
   it('keeps data-changing requests on 20B', async () => {
@@ -165,7 +167,7 @@ describe('Cloudflare AI Pages Function — model routing', () => {
     expect((await res.json()).modelUsed).toBe('openai/gpt-oss-20b');
     const requestBody = JSON.parse(String(groq.mock.calls[0]?.[1]?.body ?? '{}'));
     expect(requestBody.model).toBe('openai/gpt-oss-20b');
-    expect(requestBody.max_completion_tokens).toBe(1200);
+    expect(requestBody.max_completion_tokens).toBe(4096);
   });
 
   it('routes complex read-only analysis to 120B', async () => {
@@ -177,7 +179,7 @@ describe('Cloudflare AI Pages Function — model routing', () => {
     const requestBody = JSON.parse(String(groq.mock.calls[0]?.[1]?.body ?? '{}'));
     expect(requestBody.model).toBe('openai/gpt-oss-120b');
     expect(requestBody.reasoning_effort).toBe('medium');
-    expect(requestBody.max_completion_tokens).toBe(1800);
+    expect(requestBody.max_completion_tokens).toBe(6144);
   });
 
   it('falls back from 120B to 20B only for complex requests', async () => {
@@ -193,13 +195,16 @@ describe('Cloudflare AI Pages Function — model routing', () => {
     expect(second.model).toBe('openai/gpt-oss-20b');
   });
 
-  it('does not escalate ordinary chat to 120B when 20B is rate limited', async () => {
-    const groq = stubGroqFetch([response(429, { error: 'busy' })]);
+  it('falls back to 120B when ordinary chat hits a transient 20B limit', async () => {
+    const groq = stubGroqFetch([response(429, { error: 'busy' }), groqOk('Đã chuyển model dự phòng')]);
     const res = await onRequestPost(context({ message: 'Chào bạn', context: VALID_CONTEXT }));
-    expect(res.status).toBe(429);
-    expect(groq).toHaveBeenCalledTimes(1);
-    const requestBody = JSON.parse(String(groq.mock.calls[0]?.[1]?.body ?? '{}'));
-    expect(requestBody.model).toBe('openai/gpt-oss-20b');
+    expect(res.status).toBe(200);
+    expect((await res.json()).modelUsed).toBe('openai/gpt-oss-120b');
+    expect(groq).toHaveBeenCalledTimes(2);
+    const first = JSON.parse(String(groq.mock.calls[0]?.[1]?.body ?? '{}'));
+    const second = JSON.parse(String(groq.mock.calls[1]?.[1]?.body ?? '{}'));
+    expect(first.model).toBe('openai/gpt-oss-20b');
+    expect(second.model).toBe('openai/gpt-oss-120b');
   });
 });
 
@@ -215,6 +220,8 @@ describe('Cloudflare AI Pages Function — routing classifier and abuse guard', 
   it('does not treat an explicitly negated request as permission to write', () => {
     expect(classifyRequestComplexity('Đừng thêm công việc mới, chỉ giải thích cách dùng.').isActionRequest).toBe(false);
     expect(classifyRequestComplexity('Không tạo lịch mới nhé.').isActionRequest).toBe(false);
+    expect(classifyRequestComplexity('Tôi không muốn tạo công việc mới.').isActionRequest).toBe(false);
+    expect(classifyRequestComplexity('Mình chưa cần thêm việc nào.').isActionRequest).toBe(false);
   });
 
   it('never claims a task was created when the model returns no valid write action', async () => {
