@@ -243,9 +243,7 @@ export function TaskFormModal({
 
         {error && <p className="text-sm text-danger">{error}</p>}
 
-        </div>
-
-        <div className="sticky bottom-0 z-10 -mx-4 flex shrink-0 justify-end gap-2 border-t border-border bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:-mx-6 md:px-6">
+        <div className="flex flex-wrap justify-end gap-2 pt-2">
           <button type="button" className="btn-secondary" onClick={onClose}>
             Hủy
           </button>
@@ -253,6 +251,10 @@ export function TaskFormModal({
             {busy ? 'Đang lưu...' : initial ? 'Lưu thay đổi' : 'Tạo công việc'}
           </button>
         </div>
+
+        <p className="hidden border-t border-border/50 pt-4 text-center text-sm italic text-muted md:block">
+          “Mỗi bước nhỏ được hoàn thành hôm nay sẽ mở đường cho mục tiêu lớn ngày mai.”
+        </p>
       </form>
     </Modal>
   );
