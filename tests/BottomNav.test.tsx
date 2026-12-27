@@ -23,15 +23,15 @@ describe('BottomNav responsive navigation', () => {
     expect(screen.getByRole('link', { name: 'Mục tiêu' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Trợ lý AI' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Thêm trang' })).toBeTruthy();
-    expect(screen.queryByRole('menu')).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Điều hướng bổ sung' })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Thêm trang' }));
-    const menu = screen.getByRole('menu', { name: 'Các trang khác' });
+    const menu = screen.getByRole('navigation', { name: 'Điều hướng bổ sung' });
     expect(menu).toBeTruthy();
-    expect(screen.getByRole('menuitem', { name: 'Động lực' })).toBeTruthy();
-    expect(screen.getByRole('menuitem', { name: 'Tổng kết' })).toBeTruthy();
-    expect(screen.getByRole('menuitem', { name: 'Phân tích' })).toBeTruthy();
-    expect(screen.getByRole('menuitem', { name: 'Cài đặt' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Động lực' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Tổng kết' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Phân tích' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Cài đặt' })).toBeTruthy();
   });
 
   it('closes More after a secondary destination is selected', () => {
@@ -46,6 +46,6 @@ describe('BottomNav responsive navigation', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Phân tích' }));
 
     expect(screen.getByTestId('current-path').textContent).toBe('/analytics');
-    expect(screen.queryByRole('menu')).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Điều hướng bổ sung' })).toBeNull();
   });
 });
