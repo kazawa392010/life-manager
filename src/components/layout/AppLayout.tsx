@@ -14,7 +14,7 @@ export function AppLayout() {
   const theme = preferences?.theme ?? 'ocean';
 
   return (
-    <div className="relative flex h-screen overflow-hidden bg-bg">
+    <div className="app-shell relative flex overflow-hidden bg-bg">
       {theme === 'custom' && preferences?.customBackground?.storagePath ? (
         <CustomBackgroundLayer settings={preferences.customBackground} />
       ) : (
@@ -28,7 +28,7 @@ export function AppLayout() {
           <SyncStatusBadge />
           <NotificationBell />
         </div>
-        <main className="flex-1 overflow-y-auto pb-20 md:pb-0">
+        <main className="app-main min-h-0 min-w-0 flex-1 overflow-y-auto">
           <div className="mx-auto w-full max-w-4xl px-4 py-6 md:px-8">
             <Outlet />
           </div>
