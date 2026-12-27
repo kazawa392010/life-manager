@@ -35,11 +35,98 @@ import type { AiContextSnapshot } from '../../src/lib/ai/context';
 const DEFAULT_MODEL = 'openai/gpt-oss-20b';
 const DEFAULT_COMPLEX_MODEL = 'openai/gpt-oss-120b';
 const MAX_ACTIONS_PER_RESPONSE = 5;
-const CHAT_MAX_COMPLETION_TOKENS = 640;
-const ACTION_MAX_COMPLETION_TOKENS = 1200;
-const COMPLEX_MAX_COMPLETION_TOKENS = 1800;
+const CHAT_MAX_COMPLETION_TOKENS = 2048;
+const ACTION_MAX_COMPLETION_TOKENS = 4096;
+const COMPLEX_MAX_COMPLETION_TOKENS = 6144;
 
 const GROQ_CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions';
+
+const TASK_RESPONSE_SCHEMA = {
+  type: 'object',
+  properties: {
+    title: { type: 'string' },
+    description: { type: ['string', 'null'] },
+    category: { type: ['string', 'null'] },
+    priority: { type: ['string', 'null'], enum: ['low', 'medium', 'high', 'urgent', null] },
+    kind: { type: ['string', 'null'], enum: ['one_off', 'daily', 'weekly', 'custom_days', 'date_range', null] },
+    scheduledDate: { type: ['string', 'null'] },
+    startTime: { type: ['string', 'null'] },
+    endTime: { type: ['string', 'null'] },
+    estimatedDurationMinutes: { type: ['number', 'null'] },
+    dueDate: { type: ['string', 'null'] },
+    dailyDueTime: { type: ['string', 'null'] },
+    daysOfWeek: { type: ['array', 'null'], items: { type: 'integer' } },
+    rangeStart: { type: ['string', 'null'] },
+    rangeEnd: { type: ['string', 'null'] },
+    requiresEvidence: { type: ['boolean', 'null'] },
+  },
+  required: ['title', 'description', 'category', 'priority', 'kind', 'scheduledDate', 'startTime', 'endTime', 'estimatedDurationMinutes', 'dueDate', 'dailyDueTime', 'daysOfWeek', 'rangeStart', 'rangeEnd', 'requiresEvidence'],
+  additionalProperties: false,
+};
+
+const ACTION_PAYLOAD_SCHEMA = {
+  type: 'object',
+  properties: {
+    title: { type: ['string', 'null'] },
+    description: { type: ['string', 'null'] },
+    category: { type: ['string', 'null'] },
+    priority: { type: ['string', 'null'], enum: ['low', 'medium', 'high', 'urgent', null] },
+    kind: { type: ['string', 'null'], enum: ['one_off', 'daily', 'weekly', 'custom_days', 'date_range', null] },
+    scheduledDate: { type: ['string', 'null'] },
+    startTime: { type: ['string', 'null'] },
+    endTime: { type: ['string', 'null'] },
+    estimatedDurationMinutes: { type: ['number', 'null'] },
+    dueDate: { type: ['string', 'null'] },
+    dailyDueTime: { type: ['string', 'null'] },
+    daysOfWeek: { type: ['array', 'null'], items: { type: 'integer' } },
+    rangeStart: { type: ['string', 'null'] },
+    rangeEnd: { type: ['string', 'null'] },
+    requiresEvidence: { type: ['boolean', 'null'] },
+    taskId: { type: ['string', 'null'] },
+    occurrenceId: { type: ['string', 'null'] },
+    newDate: { type: ['string', 'null'] },
+    goalId: { type: ['string', 'null'] },
+    timeframe: { type: ['string', 'null'], enum: ['short', 'medium', 'long', null] },
+    reason: { type: ['string', 'null'] },
+    remindDaily: { type: ['boolean', 'null'] },
+    targetDate: { type: ['string', 'null'] },
+    status: { type: ['string', 'null'], enum: ['active', 'completed', 'abandoned', 'overdue', null] },
+    text: { type: ['string', 'null'] },
+    tasks: { type: ['array', 'null'], items: TASK_RESPONSE_SCHEMA },
+  },
+  required: ['title', 'description', 'category', 'priority', 'kind', 'scheduledDate', 'startTime', 'endTime', 'estimatedDurationMinutes', 'dueDate', 'dailyDueTime', 'daysOfWeek', 'rangeStart', 'rangeEnd', 'requiresEvidence', 'taskId', 'occurrenceId', 'newDate', 'goalId', 'timeframe', 'reason', 'remindDaily', 'targetDate', 'status', 'text', 'tasks'],
+  additionalProperties: false,
+};
+
+const AI_RESPONSE_FORMAT = {
+  type: 'json_schema',
+  json_schema: {
+    name: 'life_manager_assistant_response',
+    strict: true,
+    schema: {
+      type: 'object',
+      properties: {
+        reply: { type: 'string' },
+        actions: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              type: { type: 'string', enum: ['create_task', 'update_task', 'reschedule_task', 'create_goal', 'update_goal', 'create_milestone', 'create_schedule', 'generate_report', 'review_productivity'] },
+              summary: { type: 'string' },
+              payload: ACTION_PAYLOAD_SCHEMA,
+            },
+            required: ['type', 'summary', 'payload'],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ['reply', 'actions'],
+      additionalProperties: false,
+    },
+  },
+};
+
 
 const ACTION_INTENT_PATTERN =
   /(?:^|[^\p{L}\p{N}_])(?:tạo|thêm|sửa|cập nhật|xóa|xoá|dời|chuyển|hoàn thành|lập lịch|lên lịch|xếp lịch|sắp xếp|chia nhỏ|chia mục tiêu|lưu|thực hiện|thiết lập|đánh dấu|đặt lịch|create|add|update|delete|remove|schedule|reschedule|mark as done)(?=$|[^\p{L}\p{N}_])/iu;
@@ -231,7 +318,7 @@ async function callGroq(
       // by these models. Hide it from the payload/response to keep output lean.
       include_reasoning: false,
       max_completion_tokens: options.maxCompletionTokens,
-      response_format: { type: 'json_object' },
+      response_format: AI_RESPONSE_FORMAT,
       messages: [
         { role: 'system', content: systemPrompt },
         ...history,
@@ -304,23 +391,37 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
         : CHAT_MAX_COMPLETION_TOKENS,
   };
 
-  let response: Response;
+  const fallbackModel = primaryModel === standardModel ? complexModel : standardModel;
+  let response: Response | null = null;
   let modelUsed = primaryModel;
   try {
     response = await callGroq(primaryModel, systemPrompt, history, message, apiKey, requestOptions);
-    if (
-      (response.status === 429 || response.status >= 500) &&
-      fallbackModel &&
-      fallbackModel !== primaryModel
-    ) {
-      modelUsed = fallbackModel;
-      response = await callGroq(fallbackModel, systemPrompt, history, message, apiKey, {
-        reasoningEffort: 'low',
-        maxCompletionTokens: ACTION_MAX_COMPLETION_TOKENS,
-      });
-    }
   } catch {
-    return errorResponse(502, 'Không thể kết nối tới Groq API lúc này. Vui lòng thử lại sau.');
+    // A transient network failure gets one attempt on the alternate supported model.
+  }
+
+  const shouldUseFallback =
+    !response ||
+    response.status === 408 ||
+    response.status === 404 ||
+    response.status === 429 ||
+    response.status >= 500;
+
+  if (shouldUseFallback && fallbackModel && fallbackModel !== primaryModel) {
+    try {
+      const fallbackResponse = await callGroq(fallbackModel, systemPrompt, history, message, apiKey, {
+        reasoningEffort: 'low',
+        maxCompletionTokens: route.isActionRequest ? ACTION_MAX_COMPLETION_TOKENS : CHAT_MAX_COMPLETION_TOKENS,
+      });
+      response = fallbackResponse;
+      modelUsed = fallbackModel;
+    } catch {
+      response = null;
+    }
+  }
+
+  if (!response) {
+    return errorResponse(502, 'Không thể kết nối Groq sau khi đã thử model dự phòng. Vui lòng thử lại sau.');
   }
 
   if (!response.ok) {
@@ -329,7 +430,12 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
       return errorResponse(500, 'GROQ_API_KEY không hợp lệ. Kiểm tra secret trong Cloudflare Pages.');
     }
     if (response.status === 429) {
-      return errorResponse(429, 'Groq API đang giới hạn yêu cầu cho model đã chọn. Vui lòng thử lại sau ít phút.');
+      const retryAfter = response.headers.get('retry-after');
+      const seconds = retryAfter && /^\\d+$/.test(retryAfter) ? Number(retryAfter) : null;
+      const message = seconds
+        ? `Groq đang giới hạn tạm thời. Hãy thử lại sau ${seconds} giây.`
+        : 'Groq đang giới hạn tạm thời. Hãy thử lại sau ít phút.';
+      return json(429, { error: message, retryAfterSeconds: seconds });
     }
     return errorResponse(502, `Groq API trả lỗi (${response.status}): ${detail.slice(0, 300) || 'không rõ nguyên nhân'}`);
   }
@@ -343,7 +449,7 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
 
   const rawContent = extractMessageContent(completion);
   if (rawContent === null) {
-    return errorResponse(502, 'Không tìm thấy nội dung trả lời từ Groq API trong phản hồi.');
+    return errorResponse(502, 'Groq không trả nội dung hoàn chỉnh. Có thể lượt suy luận đã chạm giới hạn token; hãy gửi yêu cầu ngắn hơn.');
   }
 
   let parsed: { reply?: unknown; actions?: unknown };
@@ -386,7 +492,8 @@ function extractMessageContent(completion: unknown): string | null {
   const first = choices[0] as Record<string, unknown>;
   const msg = first.message as Record<string, unknown> | undefined;
   const content = msg?.content;
-  return typeof content === 'string' ? content : null;
+  if (first.finish_reason === 'length') return null;
+  return typeof content === 'string' && content.trim() ? content : null;
 }
 
 function stripCodeFence(text: string): string {
