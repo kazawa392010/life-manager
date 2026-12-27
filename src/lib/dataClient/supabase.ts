@@ -68,7 +68,7 @@ export function loginIdentifierToAuthEmails(identifier: string): string[] {
   // are used as entered. Username accounts use synthetic email aliases.
   if (value.includes('@')) {
     const email = value.toLowerCase();
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       throw new Error('Email đăng nhập không hợp lệ.');
     }
     return [email];
