@@ -106,8 +106,7 @@ export function TaskFormModal({
 
   return (
     <Modal title={initial ? 'Sửa công việc' : 'Thêm công việc mới'} onClose={onClose} wide>
-      <form onSubmit={handleSubmit} className="flex max-h-[calc(100dvh-7.5rem)] min-h-0 flex-col gap-3 md:max-h-[75vh]">
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pr-1 pb-2">
+      <form onSubmit={handleSubmit} className="space-y-4 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:pb-6">
         <div>
           <label className="mb-1 block text-sm font-medium">Tên công việc</label>
           <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
@@ -243,9 +242,7 @@ export function TaskFormModal({
 
         {error && <p className="text-sm text-danger">{error}</p>}
 
-        </div>
-
-        <div className="sticky bottom-0 z-10 -mx-4 flex shrink-0 justify-end gap-2 border-t border-border bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:-mx-6 md:px-6">
+        <div className="flex flex-wrap justify-end gap-2 pt-2">
           <button type="button" className="btn-secondary" onClick={onClose}>
             Hủy
           </button>
@@ -253,6 +250,10 @@ export function TaskFormModal({
             {busy ? 'Đang lưu...' : initial ? 'Lưu thay đổi' : 'Tạo công việc'}
           </button>
         </div>
+
+        <p className="hidden border-t border-border/50 pt-4 text-center text-sm italic text-muted md:block">
+          “Mỗi bước nhỏ được hoàn thành hôm nay sẽ mở đường cho mục tiêu lớn ngày mai.”
+        </p>
       </form>
     </Modal>
   );

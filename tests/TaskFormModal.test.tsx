@@ -14,13 +14,20 @@ describe('TaskFormModal mobile actions and recurring deadlines', () => {
     vi.clearAllMocks();
   });
 
-  it('keeps the create action in a sticky footer outside the scrolling fields', () => {
+  it('keeps the create action inside the modal scroll content with extra bottom clearance', () => {
     render(<TaskFormModal onClose={vi.fn()} onSubmit={vi.fn().mockResolvedValue(undefined)} />);
 
     const createButton = screen.getByRole('button', { name: 'Tạo công việc' });
+    const form = createButton.closest('form');
+    const modalPanel = createButton.closest('.modal-panel');
     expect(createButton).toBeVisible();
-    expect(createButton.parentElement?.className).toContain('sticky');
-    expect(createButton.closest('form')?.className).toContain('max-h-');
+    expect(form).not.toBeNull();
+    expect(form?.className).toContain('pb-[');
+    expect(createButton.parentElement?.className).not.toContain('sticky');
+    expect(modalPanel?.className).toContain('overflow-y-auto');
+    expect(document.body.querySelector('.modal-panel')).toBe(modalPanel);
+    expect(modalPanel?.closest('.app-shell')).toBeNull();
+    expect(form?.querySelector('.md\\:block')).not.toBeNull();
   });
 
   it('shows and saves a fixed report time for daily recurring tasks', async () => {
