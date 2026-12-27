@@ -37,6 +37,7 @@ export interface AiContextTask {
   priority: Task['priority'];
   kind: Task['kind'];
   dueDate: string | null;
+  dailyDueTime: string | null;
 }
 
 export interface AiContextOccurrence {
@@ -124,6 +125,7 @@ export function buildAiContextSnapshot(args: {
     priority: t.priority,
     kind: t.kind,
     dueDate: t.dueDate ?? null,
+    dailyDueTime: t.recurrence.dailyDueTime ?? null,
   }));
 
   const activeGoalsFirst = [...goals].sort((a, b) => (a.status === 'active' ? -1 : 1) - (b.status === 'active' ? -1 : 1));
