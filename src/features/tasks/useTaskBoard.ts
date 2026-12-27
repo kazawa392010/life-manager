@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import type { Task, TaskOccurrence } from '../../types';
 import { todayISODate, addDaysISO } from '../../lib/dates';
+import { useAutoRefresh } from '../../lib/useAutoRefresh';
 
 export interface OccurrenceWithTask extends TaskOccurrence {
   task: Task;
@@ -45,6 +46,9 @@ export function useTaskBoard(daysBack = 60, daysForward = 60) {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // Re-fetch when another device changes tasks or occurrences.
+  useAutoRefresh(refresh);
 
   const withTask = useCallback(
     (occ: TaskOccurrence): OccurrenceWithTask | null => {
