@@ -78,6 +78,11 @@ export function OccurrenceCard({
               {occurrence.task.endTime ? `–${occurrence.task.endTime}` : ''}
             </span>
           )}
+          {occurrence.task.recurrence.dailyDueTime && (
+            <span className="inline-flex items-center gap-1 text-warning">
+              <Clock className="h-3 w-3" /> Hạn báo cáo {occurrence.task.recurrence.dailyDueTime}
+            </span>
+          )}
           {occurrence.evidenceRequired && (
             <span className="inline-flex items-center gap-1">
               <Camera className="h-3 w-3" /> Cần ảnh
