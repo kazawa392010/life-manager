@@ -6,9 +6,10 @@
 // list of notifications that *should* exist at this moment. It never sends
 // anything and never talks to a database — both the frontend hook
 // (src/features/notifications/useNotifications.ts, for in-app + foreground
-// browser notifications while the app is open) and the backend scheduled
-// function (netlify/functions/notify-scheduled.ts, for real Web Push while
-// the app is closed) call this SAME module, so the two can never drift out
+// browser notifications while the app is open) and the Cloudflare Pages
+// scheduled function (functions/api/notify-scheduled.ts, invoked by the
+// Cloudflare Cron Worker for Web Push while the app is closed) call this
+// SAME module, so the two can never drift out
 // of sync the way src/lib/recurrence.ts and the SQL RPC did (see
 // PROJECT_STATUS.md "Nợ kỹ thuật" — that mistake is deliberately not
 // repeated here).
