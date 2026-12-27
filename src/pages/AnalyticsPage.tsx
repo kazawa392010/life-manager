@@ -170,7 +170,9 @@ export default function AnalyticsPage() {
             </button>
           </div>
 
-          </div>\n\n          <AnalyticsHistoryCard reports={savedReports} />
+          </div>
+
+          <AnalyticsHistoryCard reports={savedReports} />
         </>
       )}
     </div>
