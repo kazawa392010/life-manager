@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Camera, Check, Clock, MoreVertical, Pencil, Trash2, Copy, CalendarClock } from 'lucide-react';
 import { StatusBadge, PriorityBadge } from '../../components/ui/Badge';
 import { effectiveStatus, STATUS_LABEL_VI, PRIORITY_LABEL_VI } from '../../lib/occurrenceStatus';
-import { todayISODate, formatHumanDate } from '../../lib/dates';
+import { todayISODate, formatHumanDate, timeHHMMInTimezone, DEFAULT_TIMEZONE } from '../../lib/dates';
 import { useApp } from '../../context/AppContext';
 import type { OccurrenceWithTask } from './useTaskBoard';
 
@@ -25,7 +25,9 @@ export function OccurrenceCard({
 }) {
   const { preferences } = useApp();
   const [menuOpen, setMenuOpen] = useState(false);
-  const status = effectiveStatus(occurrence, todayISODate(preferences?.timezone));
+  const timezone = preferences?.timezone ?? DEFAULT_TIMEZONE;
+  const today = todayISODate(timezone);
+  const status = effectiveStatus(occurrence, today, occurrence.task.recurrence.dailyDueTime, timeHHMMInTimezone(new Date(), timezone));
   const isDone = status === 'completed' || status === 'skipped';
 
   return (
