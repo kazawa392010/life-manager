@@ -43,7 +43,7 @@ describe('BottomNav responsive navigation', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Thêm trang' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Phân tích' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Phân tích' }));
 
     expect(screen.getByTestId('current-path').textContent).toBe('/analytics');
     expect(screen.queryByRole('navigation', { name: 'Điều hướng bổ sung' })).toBeNull();
