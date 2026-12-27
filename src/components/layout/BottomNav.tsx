@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { Grid2X2, MoreHorizontal } from 'lucide-react';
 import { NAV_ITEMS } from './navItems';
@@ -10,6 +10,15 @@ export function BottomNav() {
   const { pathname } = useLocation();
   const secondaryItems = NAV_ITEMS.filter(({ to }) => !PRIMARY_PATHS.has(to));
   const moreIsActive = secondaryItems.some(({ to }) => pathname === to || pathname.startsWith(`${to}/`));
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMoreOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [moreOpen]);
 
   return (
     <>
