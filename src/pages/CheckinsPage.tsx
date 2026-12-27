@@ -33,7 +33,7 @@ export default function CheckinsPage() {
         </div>
       )}
 
-      <div className="space-y-3">
+      <div className="checkins-grid">
         {history.map((c) => (
           <div key={c.id} className="card p-4">
             <div className="flex items-center justify-between">
