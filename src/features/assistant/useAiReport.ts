@@ -44,6 +44,9 @@ export function useAiReport() {
         });
 
         const token = await dataClient.getAccessToken();
+        if (!token) {
+          throw new Error('Báo cáo AI cần phiên đăng nhập Supabase hợp lệ. Chế độ demo lưu dữ liệu trong trình duyệt không thể gọi AI từ máy chủ.');
+        }
         const res = await fetch('/api/ai-assistant', {
           method: 'POST',
           headers: {
