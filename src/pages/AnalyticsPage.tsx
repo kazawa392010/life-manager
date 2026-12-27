@@ -95,7 +95,7 @@ export default function AnalyticsPage() {
         <p className="text-sm text-muted">Đang tải...</p>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="analytics-metrics-grid">
             <StatCard label="Tổng công việc" value={metrics.totalTasks} />
             <StatCard label="Hoàn thành" value={metrics.completedTasks} accent="success" />
             <StatCard label="Tỷ lệ hoàn thành" value={`${Math.round(metrics.completionRate * 100)}%`} accent="accent" />
@@ -109,7 +109,8 @@ export default function AnalyticsPage() {
             )}
           </div>
 
-          <div className="card p-4">
+          <div className="analytics-feature-grid">
+          <div className="card min-w-0 p-4">
             <h2 className="mb-3 text-sm font-semibold text-muted">Hoàn thành theo ngày</h2>
             <MiniBarChart
               data={metrics.dailyCompletionCounts}
@@ -167,6 +168,8 @@ export default function AnalyticsPage() {
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
               Lưu báo cáo của khoảng "{RANGE_LABEL[range]}" vào lịch sử
             </button>
+          </div>
+
           </div>
 
           <AnalyticsHistoryCard reports={savedReports} />

@@ -56,12 +56,12 @@ export default function TodayPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex items-start justify-between gap-3">
+      <header className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h1 className="page-title">Chào {user.displayName} 👋</h1>
           <p className="mt-1 text-sm text-muted">{formatHumanDate(today, preferences?.timezone)}</p>
         </div>
-        <button className="btn-primary" onClick={() => { setEditing(undefined); setShowForm(true); }}>
+        <button className="btn-primary w-full sm:w-auto" onClick={() => { setEditing(undefined); setShowForm(true); }}>
           <Plus className="h-4 w-4" /> Thêm công việc
         </button>
       </header>
@@ -103,55 +103,57 @@ export default function TodayPage() {
       {error && <p className="text-sm text-danger">{error}</p>}
       {loading && todayOccs.length === 0 && <p className="text-sm text-muted">Đang tải...</p>}
 
-      {overdueOccs.length > 0 && (
-        <section>
-          <h2 className="section-label mb-2.5 text-danger">
-            Quá hạn ({overdueOccs.length})
-          </h2>
-          <div className="space-y-2">
-            {overdueOccs.slice(0, 5).map((o) => (
-              <OccurrenceCard
-                key={o.id}
-                occurrence={o}
-                showDate
-                onComplete={() => setCompleting(o)}
-                onEditTask={() => { setEditing(o.task); setShowForm(true); }}
-                onDeleteTask={() => deleteTask(o.task.id)}
-                onDuplicateTask={() => duplicateTask(o.task.id)}
-                onReschedule={(d) => rescheduleOccurrence(o.id, d)}
-              />
-            ))}
-          </div>
-        </section>
-      )}
-
-      <section>
-        <h2 className="section-label mb-2.5 text-muted">Hôm nay</h2>
-        {todayOccs.length === 0 && !loading ? (
-          <div className="empty-state">
-            <span className="empty-state-icon">
-              <Sun className="h-6 w-6" />
-            </span>
-            <p className="text-sm text-muted">
-              Chưa có công việc nào cho hôm nay. Nhấn "Thêm công việc" để bắt đầu.
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {todayOccs.map((o) => (
-              <OccurrenceCard
-                key={o.id}
-                occurrence={o}
-                onComplete={() => setCompleting(o)}
-                onEditTask={() => { setEditing(o.task); setShowForm(true); }}
-                onDeleteTask={() => deleteTask(o.task.id)}
-                onDuplicateTask={() => duplicateTask(o.task.id)}
-                onReschedule={(d) => rescheduleOccurrence(o.id, d)}
-              />
-            ))}
-          </div>
+      <div className={`today-sections ${overdueOccs.length > 0 ? 'has-overdue' : ''}`}>
+        {overdueOccs.length > 0 && (
+          <section className="min-w-0">
+            <h2 className="section-label mb-2.5 text-danger">
+              Quá hạn ({overdueOccs.length})
+            </h2>
+            <div className="space-y-2">
+              {overdueOccs.slice(0, 5).map((o) => (
+                <OccurrenceCard
+                  key={o.id}
+                  occurrence={o}
+                  showDate
+                  onComplete={() => setCompleting(o)}
+                  onEditTask={() => { setEditing(o.task); setShowForm(true); }}
+                  onDeleteTask={() => deleteTask(o.task.id)}
+                  onDuplicateTask={() => duplicateTask(o.task.id)}
+                  onReschedule={(d) => rescheduleOccurrence(o.id, d)}
+                />
+              ))}
+            </div>
+          </section>
         )}
-      </section>
+
+        <section className="min-w-0">
+          <h2 className="section-label mb-2.5 text-muted">Hôm nay</h2>
+          {todayOccs.length === 0 && !loading ? (
+            <div className="empty-state">
+              <span className="empty-state-icon">
+                <Sun className="h-6 w-6" />
+              </span>
+              <p className="text-sm text-muted">
+                Chưa có công việc nào cho hôm nay. Nhấn "Thêm công việc" để bắt đầu.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {todayOccs.map((o) => (
+                <OccurrenceCard
+                  key={o.id}
+                  occurrence={o}
+                  onComplete={() => setCompleting(o)}
+                  onEditTask={() => { setEditing(o.task); setShowForm(true); }}
+                  onDeleteTask={() => deleteTask(o.task.id)}
+                  onDuplicateTask={() => duplicateTask(o.task.id)}
+                  onReschedule={(d) => rescheduleOccurrence(o.id, d)}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
 
       {showForm && (
         <TaskFormModal

@@ -12,9 +12,9 @@ export default function CheckinsPage() {
 
   return (
     <div className="space-y-5">
-      <header className="flex items-center justify-between gap-3">
+      <header className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
         <h1 className="page-title">Tổng kết cuối ngày</h1>
-        <button className="btn-primary" onClick={() => setShowModal(true)}>
+        <button className="btn-primary w-full sm:w-auto" onClick={() => setShowModal(true)}>
           <Plus className="h-4 w-4" /> Tổng kết hôm nay
         </button>
       </header>
@@ -33,7 +33,7 @@ export default function CheckinsPage() {
         </div>
       )}
 
-      <div className="space-y-3">
+      <div className="checkins-grid">
         {history.map((c) => (
           <div key={c.id} className="card p-4">
             <div className="flex items-center justify-between">

@@ -29,9 +29,9 @@ export default function GoalsPage() {
 
   return (
     <div className="space-y-5">
-      <header className="flex items-center justify-between gap-3">
+      <header className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
         <h1 className="page-title">Mục tiêu</h1>
-        <button className="btn-primary" onClick={() => { setEditing(undefined); setShowForm(true); }}>
+        <button className="btn-primary w-full sm:w-auto" onClick={() => { setEditing(undefined); setShowForm(true); }}>
           <Plus className="h-4 w-4" /> Mục tiêu mới
         </button>
       </header>
@@ -53,6 +53,7 @@ export default function GoalsPage() {
       {active.length > 0 && (
         <section className="space-y-3">
           <h2 className="section-label text-muted">Đang theo đuổi</h2>
+          <div className="goals-grid">
           {active.map((g) => (
             <GoalCard
               key={g.id}
@@ -67,12 +68,14 @@ export default function GoalsPage() {
               onAiBreakdown={() => navigate(`/assistant?goal=${g.id}`)}
             />
           ))}
+          </div>
         </section>
       )}
 
       {completed.length > 0 && (
         <section className="space-y-3">
           <h2 className="section-label text-muted">Đã hoàn thành</h2>
+          <div className="goals-grid">
           {completed.map((g) => (
             <GoalCard
               key={g.id}
@@ -86,6 +89,7 @@ export default function GoalsPage() {
               onComplete={() => {}}
             />
           ))}
+          </div>
         </section>
       )}
 
