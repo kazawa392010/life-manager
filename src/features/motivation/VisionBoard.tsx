@@ -71,6 +71,7 @@ export function VisionBoard({
     if (!drag || !boardRef.current) return;
     const rect = boardRef.current.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
+    if (!Number.isFinite(e.clientX) || !Number.isFinite(e.clientY)) return;
     const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
     const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
     setDrag((current) => (current ? { ...current, x, y } : null));
