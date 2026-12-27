@@ -3,7 +3,7 @@ import { NAV_ITEMS } from './navItems';
 
 export function BottomNav() {
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-10 flex border-t border-border/60 bg-surface/90 backdrop-blur-xl md:hidden">
+    <nav className="mobile-bottom-nav fixed bottom-0 left-0 right-0 z-20 flex border-t border-border/60 bg-surface/95 backdrop-blur-xl md:hidden">
       {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
         <NavLink
           key={to}
