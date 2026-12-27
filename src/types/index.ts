@@ -34,6 +34,8 @@ export interface RecurrenceRule {
   rangeEnd?: ISODate;
   /** Optional hard stop for any recurring rule, independent of rangeEnd */
   recurrenceEndDate?: ISODate | null;
+  /** Daily report deadline for recurring occurrences, in the user's timezone (HH:mm). */
+  dailyDueTime?: string;
 }
 
 export interface NotificationSettings {
