@@ -125,6 +125,7 @@ function SupabaseAuthScreen() {
       <SceneDecor theme="ocean" />
       <div className="card relative w-full max-w-sm p-8 animate-pop">
         <Brand />
+        <p className="mb-4 text-xs leading-relaxed text-muted">Dữ liệu tài khoản dùng chung trên Supabase. Với tên đăng nhập tạo từ bản cũ, hệ thống sẽ tự kiểm tra định dạng tài khoản trước đây.</p>
         <div className="tab-bar mb-4">
           <button
             className={`tab-btn flex-1 ${mode === 'signin' ? 'tab-btn-active' : ''}`}
