@@ -50,7 +50,7 @@ export default function AssistantPage() {
   ];
 
   return (
-    <div className="flex h-[calc(100vh-10rem)] flex-col space-y-4 md:h-[calc(100vh-6rem)]">
+    <div className="assistant-page">
       <header>
         <h1 className="page-title flex items-center gap-2">
           <Bot className="h-6 w-6 text-accent" /> Trợ lý AI
@@ -60,7 +60,7 @@ export default function AssistantPage() {
         </p>
       </header>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="assistant-quick-actions flex flex-wrap gap-2">
         {quickActions.map((qa) => (
           <button
             key={qa.label}
@@ -77,7 +77,7 @@ export default function AssistantPage() {
         )}
       </div>
 
-      <div ref={scrollRef} className="card flex-1 space-y-3 overflow-y-auto p-4">
+      <div ref={scrollRef} className="assistant-messages card flex-1 space-y-3 overflow-y-auto p-4">
         {messages.length === 0 && (
           <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-sm text-muted">
             <Bot className="h-8 w-8 text-accent/50" />
