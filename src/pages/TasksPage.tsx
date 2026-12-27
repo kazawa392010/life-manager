@@ -85,9 +85,9 @@ export default function TasksPage() {
 
   return (
     <div className="space-y-5">
-      <header className="flex items-center justify-between gap-3">
+      <header className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
         <h1 className="page-title">Công việc</h1>
-        <button className="btn-primary" onClick={() => { setEditing(undefined); setShowForm(true); }}>
+        <button className="btn-primary w-full sm:w-auto" onClick={() => { setEditing(undefined); setShowForm(true); }}>
           <Plus className="h-4 w-4" /> Thêm công việc
         </button>
       </header>
