@@ -36,7 +36,7 @@ thông báo đẩy thật sự khi đã đóng app/trình duyệt, cần TOÀN B
 
 1. Một project Supabase thật đang chạy (không phải demo/local).
 2. Cặp khóa VAPID (`npx web-push generate-vapid-keys`): `VAPID_PUBLIC_KEY` +
-   `VAPID_PRIVATE_KEY` + `VAPID_SUBJECT` cấu hình trên Netlify (biến môi
+   `VAPID_PRIVATE_KEY` + `VAPID_SUBJECT` cấu hình trong Cloudflare Pages (biến môi
    trường server), và `VITE_VAPID_PUBLIC_KEY` (= VAPID_PUBLIC_KEY) cấu hình
    ở build time cho frontend.
 3. Site đã deploy lên Cloudflare Pages; Cloudflare Worker `life-manager-notify-cron`
