@@ -42,7 +42,7 @@ export default function MotivationPage() {
       {error && <p className="text-sm text-danger">{error}</p>}
       {loading && !draft && <p className="text-sm text-muted">Đang tải...</p>}
 
-      <div className="motivation-layout">
+      <div className={`motivation-layout ${draft ? "has-profile" : "solo-board"}`}>
       {draft && (
         <div className="card space-y-4 p-5">
           {FIELDS.map(({ key, label, placeholder }) => (
