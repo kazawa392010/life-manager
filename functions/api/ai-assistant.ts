@@ -310,6 +310,7 @@ async function callGroq(
       Authorization: `Bearer ${apiKey}`,
       'Content-Type': 'application/json',
     },
+    signal: AbortSignal.timeout(25000),
     body: JSON.stringify({
       model,
       temperature: 0.3,
