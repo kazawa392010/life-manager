@@ -129,6 +129,7 @@ const PAYLOAD_VALIDATORS: Record<AiActionType, PayloadValidator> = {
       ['endTime', timeVal(p.endTime, 'endTime')],
       ['estimatedDurationMinutes', numVal(p.estimatedDurationMinutes, 'estimatedDurationMinutes', { min: 0, max: 1440 })],
       ['dueDate', dateVal(p.dueDate, 'dueDate')],
+      ['dailyDueTime', timeVal(p.dailyDueTime, 'dailyDueTime')],
       ['daysOfWeek', daysOfWeekVal(p.daysOfWeek, 'daysOfWeek')],
       ['rangeStart', dateVal(p.rangeStart, 'rangeStart')],
       ['rangeEnd', dateVal(p.rangeEnd, 'rangeEnd')],
