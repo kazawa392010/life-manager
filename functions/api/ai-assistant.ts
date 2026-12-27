@@ -132,7 +132,7 @@ const ACTION_INTENT_PATTERN =
   /(?:^|[^\p{L}\p{N}_])(?:tạo|thêm|sửa|cập nhật|xóa|xoá|dời|chuyển|hoàn thành|lập lịch|lên lịch|xếp lịch|sắp xếp|chia nhỏ|chia mục tiêu|lưu|thực hiện|thiết lập|đánh dấu|đặt lịch|create|add|update|delete|remove|schedule|reschedule|mark as done)(?=$|[^\p{L}\p{N}_])/iu;
 
 const NEGATED_ACTION_INTENT_PATTERN =
-  /(?:đừng|không(?:\\s+(?:muốn|cần|nên|được|phải|có\\s+ý\\s+định))?|chưa(?:\\s+(?:muốn|cần|nên))?|khỏi(?:\\s+cần)?)\\s+(?:(?:là|việc)\\s+)?(?:tạo|thêm|sửa|cập nhật|xóa|xoá|dời|chuyển|hoàn thành|lập lịch|lên lịch|xếp lịch|sắp xếp|chia nhỏ|chia mục tiêu|lưu|thực hiện|thiết lập|đánh dấu|đặt lịch|create|add|update|delete|remove|schedule|reschedule|mark as done)(?=$|[^\\p{L}\\p{N}_])/iu;
+  /(?:đừng|không(?:\s+(?:muốn|cần|nên|được|phải|có\s+ý\s+định))?|chưa(?:\s+(?:muốn|cần|nên))?|khỏi(?:\s+cần)?)\s+(?:(?:là|việc)\s+)?(?:tạo|thêm|sửa|cập nhật|xóa|xoá|dời|chuyển|hoàn thành|lập lịch|lên lịch|xếp lịch|sắp xếp|chia nhỏ|chia mục tiêu|lưu|thực hiện|thiết lập|đánh dấu|đặt lịch|create|add|update|delete|remove|schedule|reschedule|mark as done)(?=$|[^\p{L}\p{N}_])/iu;
 
 const STRONG_COMPLEXITY_PATTERNS = [
   /phân tích\s+(?:chuyên sâu|toàn diện|đa chiều|xu hướng|nguyên nhân|tác động|rủi ro|hiệu quả|dữ liệu)/i,
@@ -382,7 +382,6 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
   const primaryModel = route.isComplex ? complexModel : standardModel;
   // A simple/action request never escalates to 120B just because 20B is busy.
   // A complex read-only request may fall back to the cheaper standard model.
-  const fallbackModel = route.isComplex ? standardModel : null;
   const requestOptions = {
     reasoningEffort: route.isComplex ? ('medium' as const) : ('low' as const),
     maxCompletionTokens: route.isComplex
@@ -432,7 +431,7 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
     }
     if (response.status === 429) {
       const retryAfter = response.headers.get('retry-after');
-      const seconds = retryAfter && /^\\d+$/.test(retryAfter) ? Number(retryAfter) : null;
+      const seconds = retryAfter && /^\d+$/.test(retryAfter) ? Number(retryAfter) : null;
       const message = seconds
         ? `Groq đang giới hạn tạm thời. Hãy thử lại sau ${seconds} giây.`
         : 'Groq đang giới hạn tạm thời. Hãy thử lại sau ít phút.';
