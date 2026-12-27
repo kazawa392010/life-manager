@@ -110,10 +110,16 @@ export function useNotifications() {
               // eslint-disable-next-line no-new -- fire-and-forget foreground notification
               new Notification(n.title, { body: n.body, tag: n.id });
             } catch {
-              // Some browsers (notably mobile Safari, some embedded webviews)
-              // reject the constructor even with permission granted and want
-              // `ServiceWorkerRegistration.showNotification` instead; the
-              // notification is still recorded in-app either way.
+              // Some mobile browsers require the service-worker notification API
+              // even when the page-level Notification constructor is available.
+              try {
+                if ('serviceWorker' in navigator) {
+                  const registration = await navigator.serviceWorker.ready;
+                  await registration.showNotification(n.title, { body: n.body, tag: n.id });
+                }
+              } catch {
+                // The notification remains available in the in-app center.
+              }
             }
           }
         }
