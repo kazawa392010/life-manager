@@ -132,7 +132,7 @@ const ACTION_INTENT_PATTERN =
   /(?:^|[^\p{L}\p{N}_])(?:tạo|thêm|sửa|cập nhật|xóa|xoá|dời|chuyển|hoàn thành|lập lịch|lên lịch|xếp lịch|sắp xếp|chia nhỏ|chia mục tiêu|lưu|thực hiện|thiết lập|đánh dấu|đặt lịch|create|add|update|delete|remove|schedule|reschedule|mark as done)(?=$|[^\p{L}\p{N}_])/iu;
 
 const NEGATED_ACTION_INTENT_PATTERN =
-  /(?:đừng|không|chưa|khỏi|không cần)\s+(?:tạo|thêm|sửa|cập nhật|xóa|xoá|dời|chuyển|hoàn thành|lập lịch|lên lịch|xếp lịch|sắp xếp|chia nhỏ|chia mục tiêu|lưu|thực hiện|thiết lập|đánh dấu|đặt lịch|create|add|update|delete|remove|schedule|reschedule|mark as done)(?=$|[^\p{L}\p{N}_])/iu;
+  /(?:đừng|không(?:\\s+(?:muốn|cần|nên|được|phải|có\\s+ý\\s+định))?|chưa(?:\\s+(?:muốn|cần|nên))?|khỏi(?:\\s+cần)?)\\s+(?:(?:là|việc)\\s+)?(?:tạo|thêm|sửa|cập nhật|xóa|xoá|dời|chuyển|hoàn thành|lập lịch|lên lịch|xếp lịch|sắp xếp|chia nhỏ|chia mục tiêu|lưu|thực hiện|thiết lập|đánh dấu|đặt lịch|create|add|update|delete|remove|schedule|reschedule|mark as done)(?=$|[^\\p{L}\\p{N}_])/iu;
 
 const STRONG_COMPLEXITY_PATTERNS = [
   /phân tích\s+(?:chuyên sâu|toàn diện|đa chiều|xu hướng|nguyên nhân|tác động|rủi ro|hiệu quả|dữ liệu)/i,
