@@ -4,6 +4,7 @@ import {
   classifyRequestComplexity,
   onRequestPost,
 } from '../functions/api/ai-assistant';
+import { buildTaskCreateInput } from '../src/lib/ai/applyActions';
 
 const VALID_CONTEXT = {
   today: '2026-12-26',
@@ -155,6 +156,77 @@ describe('Cloudflare AI Pages Function — model routing', () => {
     expect(requestBody.max_completion_tokens).toBe(2048);
     expect(requestBody.response_format.type).toBe('json_schema');
     expect(requestBody.response_format.json_schema.strict).toBe(true);
+  });
+
+  it('retries a Groq schema mismatch as JSON mode and accepts omitted optional task fields', async () => {
+    const generatedTask = {
+      type: 'create_task',
+      summary: 'Tạo công việc dậy sớm',
+      payload: {
+        title: 'Dậy lúc 03:40',
+        kind: 'daily',
+        startTime: '03:40',
+        dailyDueTime: '03:50',
+        priority: 'urgent',
+      },
+    };
+    const groq = stubGroqFetch([
+      response(400, {
+        error: {
+          message: "Generated JSON does not match the expected schema. Please adjust your prompt. See 'failed_generation' for more details. Error: /actions/0/payload missing properties: dueDate, daysOfWeek",
+        },
+      }),
+      response(200, {
+        choices: [{
+          message: {
+            content: JSON.stringify({
+              reply: 'Đã tạo công việc dậy sớm.',
+              actions: [generatedTask],
+            }),
+          },
+        }],
+      }),
+    ]);
+
+    const res = await onRequestPost(context({
+      message: 'Thêm việc dậy 3h40 sáng hằng ngày cấp độ khẩn cấp hạn báo cáo là 3h50 hằng ngày.',
+      context: VALID_CONTEXT,
+    }));
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.actions).toHaveLength(1);
+    expect(body.actions[0].payload).toMatchObject({
+      title: 'Dậy lúc 03:40',
+      kind: 'daily',
+      startTime: '03:40',
+      dailyDueTime: '03:50',
+      priority: 'urgent',
+    });
+    expect(groq).toHaveBeenCalledTimes(2);
+
+    const strictRequest = JSON.parse(String(groq.mock.calls[0]?.[1]?.body ?? '{}'));
+    const recoveryRequest = JSON.parse(String(groq.mock.calls[1]?.[1]?.body ?? '{}'));
+    expect(strictRequest.response_format.type).toBe('json_schema');
+    expect(recoveryRequest.response_format).toEqual({ type: 'json_object' });
+
+    const taskInput = buildTaskCreateInput(body.actions[0].payload, 'test-user', 'Asia/Ho_Chi_Minh');
+    expect(taskInput.kind).toBe('daily');
+    expect(taskInput.priority).toBe('urgent');
+    expect(taskInput.startTime).toBe('03:40');
+    expect(taskInput.recurrence.dailyDueTime).toBe('03:50');
+    expect(taskInput.dueDate).toBeNull();
+    expect(taskInput.recurrence.daysOfWeek).toBeUndefined();
+  });
+
+  it('does not retry unrelated Groq 400 errors as JSON mode', async () => {
+    const groq = stubGroqFetch([response(400, { error: { message: 'Invalid request parameter.' } })]);
+    const res = await onRequestPost(context({
+      message: 'Chào bạn',
+      context: VALID_CONTEXT,
+    }));
+    expect(res.status).toBe(502);
+    expect(groq).toHaveBeenCalledTimes(1);
   });
 
   it('keeps data-changing requests on 20B', async () => {

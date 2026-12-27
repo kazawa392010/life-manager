@@ -76,6 +76,55 @@ describe('wrapDataClientWithSyncStatus', () => {
     expect(getSyncStatus().state).toBe('idle');
   });
 
+  it('waits for all overlapping requests before showing the terminal state', async () => {
+    vi.useFakeTimers();
+    let resolveFirst!: (value: string) => void;
+    let resolveSecond!: (value: string) => void;
+    const client = {
+      mode: 'supabase' as const,
+      first: () => new Promise<string>((resolve) => { resolveFirst = resolve; }),
+      second: () => new Promise<string>((resolve) => { resolveSecond = resolve; }),
+    };
+    const wrapped = wrapDataClientWithSyncStatus(client);
+
+    const first = wrapped.first();
+    const second = wrapped.second();
+    expect(getSyncStatus().state).toBe('syncing');
+
+    resolveSecond('second');
+    await second;
+    expect(getSyncStatus().state).toBe('syncing');
+
+    resolveFirst('first');
+    await first;
+    expect(getSyncStatus().state).toBe('saved');
+
+    await vi.advanceTimersByTimeAsync(2600);
+    expect(getSyncStatus().state).toBe('idle');
+  });
+
+  it('does not leave a stale saved state when an older request completes last', async () => {
+    vi.useFakeTimers();
+    let resolveSlow!: (value: string) => void;
+    const client = {
+      mode: 'supabase' as const,
+      slow: () => new Promise<string>((resolve) => { resolveSlow = resolve; }),
+      async fast(): Promise<string> { return 'fast'; },
+    };
+    const wrapped = wrapDataClientWithSyncStatus(client);
+
+    const slow = wrapped.slow();
+    await wrapped.fast();
+    expect(getSyncStatus().state).toBe('syncing');
+
+    resolveSlow('slow');
+    await slow;
+    expect(getSyncStatus().state).toBe('saved');
+
+    await vi.advanceTimersByTimeAsync(2600);
+    expect(getSyncStatus().state).toBe('idle');
+  });
+
   it('notifies subscribers on every transition', async () => {
     const wrapped = wrapDataClientWithSyncStatus(fakeClient());
     const seen: string[] = [];

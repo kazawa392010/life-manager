@@ -992,7 +992,14 @@ export function taskRowToDomain(row: any): Task {
     endTime: row.end_time ?? undefined,
     estimatedDurationMinutes: row.estimated_duration_minutes ?? undefined,
     dueDate: row.due_date,
-    recurrence: row.recurrence ?? { kind: row.kind },
+    recurrence: {
+      ...(row.recurrence && typeof row.recurrence === 'object' && !Array.isArray(row.recurrence)
+        ? row.recurrence
+        : {}),
+      // The dedicated column is the canonical source for legacy rows whose
+      // JSON recurrence field predates the current format or is empty.
+      kind: row.kind,
+    },
     notification: row.notification ?? { enabled: false },
     requiresEvidence: row.requires_evidence,
     isArchived: row.is_archived,

@@ -24,6 +24,8 @@ const IDLE_RESET_MS = 2500;
 let snapshot: SyncStatusSnapshot = { state: 'idle', message: null, updatedAt: Date.now() };
 const listeners = new Set<(s: SyncStatusSnapshot) => void>();
 let generation = 0;
+let inFlightRequests = 0;
+let batchError: string | null = null;
 
 export function getSyncStatus(): SyncStatusSnapshot {
   return snapshot;
@@ -55,22 +57,38 @@ export function wrapDataClientWithSyncStatus<T extends object>(client: T): T {
       if (typeof value !== 'function') return value;
 
       return async function wrapped(...args: unknown[]) {
-        const myGeneration = ++generation;
+        generation += 1; // invalidate any pending idle reset when new work starts
+        if (inFlightRequests === 0) batchError = null;
+        inFlightRequests += 1;
         if (isOffline()) {
           setSyncStatus({ state: 'pending', message: 'Đang chờ kết nối mạng để đồng bộ…' });
         } else {
           setSyncStatus({ state: 'syncing', message: null });
         }
         try {
-          const result = await (value as (...a: unknown[]) => unknown).apply(target, args);
-          setSyncStatus({ state: 'saved', message: null });
-          setTimeout(() => {
-            if (generation === myGeneration) setSyncStatus({ state: 'idle', message: null });
-          }, IDLE_RESET_MS);
-          return result;
+          return await (value as (...a: unknown[]) => unknown).apply(target, args);
         } catch (err) {
-          setSyncStatus({ state: 'error', message: err instanceof Error ? err.message : String(err) });
+          batchError = err instanceof Error ? err.message : String(err);
           throw err;
+        } finally {
+          inFlightRequests = Math.max(0, inFlightRequests - 1);
+          // Only publish a terminal state after every overlapping request has
+          // settled. Otherwise an older request can overwrite a newer state
+          // and leave the badge stuck on "saved" indefinitely.
+          if (inFlightRequests === 0) {
+            const error = batchError;
+            setSyncStatus(
+              error
+                ? { state: 'error', message: error }
+                : { state: 'saved', message: null },
+            );
+            const resetGeneration = ++generation;
+            setTimeout(() => {
+              if (generation === resetGeneration && inFlightRequests === 0) {
+                setSyncStatus({ state: 'idle', message: null });
+              }
+            }, IDLE_RESET_MS);
+          }
         }
       };
     },
@@ -81,4 +99,6 @@ export function wrapDataClientWithSyncStatus<T extends object>(client: T): T {
 export function __resetSyncStatusForTests(): void {
   snapshot = { state: 'idle', message: null, updatedAt: Date.now() };
   generation = 0;
+  inFlightRequests = 0;
+  batchError = null;
 }

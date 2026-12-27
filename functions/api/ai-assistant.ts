@@ -301,6 +301,7 @@ async function callGroq(
   message: string,
   apiKey: string,
   options: { reasoningEffort: 'low' | 'medium'; maxCompletionTokens: number },
+  responseFormat: typeof AI_RESPONSE_FORMAT | { type: 'json_object' } = AI_RESPONSE_FORMAT,
 ) {
   return fetch(GROQ_CHAT_URL, {
     method: 'POST',
@@ -317,7 +318,7 @@ async function callGroq(
       // by these models. Hide it from the payload/response to keep output lean.
       include_reasoning: false,
       max_completion_tokens: options.maxCompletionTokens,
-      response_format: AI_RESPONSE_FORMAT,
+      response_format: responseFormat,
       messages: [
         { role: 'system', content: systemPrompt },
         ...history,
@@ -392,10 +393,27 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
   const fallbackModel = primaryModel === standardModel ? complexModel : standardModel;
   let response: Response | null = null;
   let modelUsed = primaryModel;
+  let responseFormatMode: 'json_schema' | 'json_object' = 'json_schema';
+
   try {
     response = await callGroq(primaryModel, systemPrompt, history, message, apiKey, requestOptions);
   } catch {
     // A transient network failure gets one attempt on the alternate supported model.
+  }
+
+  // Groq has returned HTTP 400 for GPT-OSS schema generations where the model
+  // omitted nullable optional fields (for example dueDate/daysOfWeek). Retry
+  // that specific failure once in JSON-object mode; our server-side action
+  // validators remain the authority for every field before any write occurs.
+  if (response && await isGroqSchemaMismatch(response)) {
+    responseFormatMode = 'json_object';
+    try {
+      response = await callGroq(primaryModel, systemPrompt, history, message, apiKey, requestOptions, {
+        type: 'json_object',
+      });
+    } catch {
+      response = null;
+    }
   }
 
   const shouldUseFallback =
@@ -407,10 +425,13 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
 
   if (shouldUseFallback && fallbackModel && fallbackModel !== primaryModel) {
     try {
-      const fallbackResponse = await callGroq(fallbackModel, systemPrompt, history, message, apiKey, {
-        reasoningEffort: 'low',
+      const fallbackOptions = {
+        reasoningEffort: 'low' as const,
         maxCompletionTokens: route.isActionRequest ? ACTION_MAX_COMPLETION_TOKENS : CHAT_MAX_COMPLETION_TOKENS,
-      });
+      };
+      const fallbackResponse = responseFormatMode === 'json_object'
+        ? await callGroq(fallbackModel, systemPrompt, history, message, apiKey, fallbackOptions, { type: 'json_object' })
+        : await callGroq(fallbackModel, systemPrompt, history, message, apiKey, fallbackOptions);
       response = fallbackResponse;
       modelUsed = fallbackModel;
     } catch {
@@ -482,6 +503,12 @@ export const onRequestPost = async ({ request, env }: PagesContext): Promise<Res
 
   return json(200, { reply, actions, rejectedActions: rejections, modelUsed });
 };
+
+async function isGroqSchemaMismatch(response: Response): Promise<boolean> {
+  if (response.status !== 400) return false;
+  const detail = await response.clone().text().catch(() => '');
+  return /Generated JSON does not match the expected schema|failed_generation|jsonschema:.*does not validate/i.test(detail);
+}
 
 function extractMessageContent(completion: unknown): string | null {
   if (typeof completion !== 'object' || completion === null) return null;

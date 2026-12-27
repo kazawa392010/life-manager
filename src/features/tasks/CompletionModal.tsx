@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Camera, Image as ImageIcon, Loader2 } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
 import { useApp } from '../../context/AppContext';
@@ -26,20 +26,33 @@ export function CompletionModal({
 
   const evidenceRequired = occurrence.evidenceRequired;
 
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
   async function handleFile(f: File | null) {
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
     if (!f) {
       setFile(null);
       setPreviewUrl(null);
       setError(null);
       return;
     }
-    // Compressed before preview, so the preview is an honest representation
-    // of what actually gets uploaded (Phase 4 — "nén ảnh phía client").
-    const compressed = await compressImageFile(f);
-    setFile(compressed);
-    setPreviewUrl(URL.createObjectURL(compressed));
-    setError(null);
+    try {
+      // Compress before preview so the preview matches the uploaded file.
+      const compressed = await compressImageFile(f);
+      setFile(compressed);
+      setPreviewUrl(URL.createObjectURL(compressed));
+      setError(null);
+    } catch (err) {
+      setFile(null);
+      setPreviewUrl(null);
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      if (cameraInputRef.current) cameraInputRef.current.value = '';
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
   }
 
   async function finalize(status: 'completed' | 'skipped' | 'postponed') {
@@ -111,7 +124,7 @@ export function CompletionModal({
             accept="image/*"
             capture="environment"
             className="hidden"
-            onChange={(e) => handleFile(e.target.files?.[0] ?? null)}
+            onChange={(e) => void handleFile(e.target.files?.[0] ?? null)}
           />
           <input
             ref={fileInputRef}
