@@ -49,7 +49,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="settings-page space-y-6">
       <header>
         <h1 className="page-title">Cài đặt</h1>
         <p className="text-sm text-muted">
