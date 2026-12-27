@@ -106,8 +106,7 @@ export function TaskFormModal({
 
   return (
     <Modal title={initial ? 'Sửa công việc' : 'Thêm công việc mới'} onClose={onClose} wide>
-      <form onSubmit={handleSubmit} className="flex max-h-[calc(100dvh-7.5rem)] min-h-0 flex-col gap-3 md:max-h-[75vh]">
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pr-1 pb-2">
+      <form onSubmit={handleSubmit} className="space-y-4 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:pb-6">
         <div>
           <label className="mb-1 block text-sm font-medium">Tên công việc</label>
           <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
