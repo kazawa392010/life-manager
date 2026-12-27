@@ -7,8 +7,22 @@ import { compareISODate } from './dates';
  * derives a display-only status so the UI can show "Quá hạn" for a pending
  * occurrence whose date has passed, without ever persisting that label.
  */
-export function effectiveStatus(occ: TaskOccurrence, todayISO: ISODate): TaskOccurrenceStatus {
+export function effectiveStatus(
+  occ: TaskOccurrence,
+  todayISO: ISODate,
+  dailyDueTime?: string,
+  nowHHMM?: string,
+): TaskOccurrenceStatus {
   if (occ.status === 'pending' && compareISODate(occ.occurrenceDate, todayISO) < 0) {
+    return 'overdue';
+  }
+  if (
+    (occ.status === 'pending' || occ.status === 'in_progress') &&
+    occ.occurrenceDate === todayISO &&
+    dailyDueTime &&
+    nowHHMM &&
+    nowHHMM >= dailyDueTime
+  ) {
     return 'overdue';
   }
   return occ.status;
