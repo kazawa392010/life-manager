@@ -21,7 +21,7 @@ export function BottomNav() {
             aria-label="Đóng menu điều hướng"
             onClick={() => setMoreOpen(false)}
           />
-          <div className="mobile-more-panel fixed inset-x-3 z-40 grid grid-cols-2 gap-2 rounded-2xl border border-border/70 bg-surface/95 p-3 shadow-card-lg backdrop-blur-xl md:hidden" role="menu" aria-label="Các trang khác">
+          <nav className="mobile-more-panel fixed inset-x-3 z-40 grid grid-cols-2 gap-2 rounded-2xl border border-border/70 bg-surface/95 p-3 shadow-card-lg backdrop-blur-xl md:hidden" aria-label="Điều hướng bổ sung">
             <p className="col-span-2 px-1 pb-1 text-xs font-semibold uppercase tracking-wide text-muted">Đi đến</p>
             {secondaryItems.map(({ to, label, icon: Icon, end }) => (
               <NavLink
@@ -29,7 +29,6 @@ export function BottomNav() {
                 to={to}
                 end={end}
                 onClick={() => setMoreOpen(false)}
-                role="menuitem"
                 className={({ isActive }) =>
                   `flex min-h-12 items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors ${
                     isActive ? 'bg-accent/15 text-accent' : 'text-muted hover:bg-surface2 hover:text-text'
@@ -40,7 +39,7 @@ export function BottomNav() {
                 <span>{label}</span>
               </NavLink>
             ))}
-          </div>
+          </nav>
         </>
       )}
 
@@ -77,7 +76,7 @@ export function BottomNav() {
           }`}
           aria-label="Thêm trang"
           aria-expanded={moreOpen}
-          aria-haspopup="menu"
+          aria-haspopup="true"
           onClick={() => setMoreOpen((open) => !open)}
         >
           {(moreIsActive || moreOpen) && (
