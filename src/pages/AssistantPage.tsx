@@ -93,7 +93,7 @@ export default function AssistantPage() {
       {error && <p className="text-sm text-danger">{error}</p>}
 
       <form
-        className="flex gap-2"
+        className="assistant-composer flex gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           handleSend();
