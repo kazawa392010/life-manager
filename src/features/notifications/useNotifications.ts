@@ -11,7 +11,7 @@
 //
 // What this hook does NOT do: deliver anything while the tab is closed.
 // That requires a real Web Push subscription (./usePushSubscription.ts) and
-// a deployed backend (netlify/functions/notify-scheduled.ts) with real VAPID
+// the Cloudflare Pages Function `functions/api/notify-scheduled.ts` with real VAPID
 // keys configured — see src/features/notifications/README.md for exactly
 // what is real vs. what needs deployment to activate.
 // ===========================================================================
