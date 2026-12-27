@@ -32,8 +32,14 @@ describe('VisionBoard persistence behavior', () => {
     });
 
     fireEvent.pointerDown(card, { pointerId: 1, clientX: 80, clientY: 126 });
-    fireEvent.pointerMove(board, { pointerId: 1, clientX: 160, clientY: 210 });
-    fireEvent.pointerMove(board, { pointerId: 1, clientX: 200, clientY: 252 });
+    const dispatchPointerMove = (clientX: number, clientY: number) => {
+      const event = new Event('pointermove', { bubbles: true });
+      Object.defineProperty(event, 'clientX', { value: clientX });
+      Object.defineProperty(event, 'clientY', { value: clientY });
+      fireEvent(board, event);
+    };
+    dispatchPointerMove(160, 210);
+    dispatchPointerMove(200, 252);
 
     expect(onUpdate).not.toHaveBeenCalled();
     fireEvent.pointerUp(board, { pointerId: 1 });
