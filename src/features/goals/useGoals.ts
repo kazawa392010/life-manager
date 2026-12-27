@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import type { Goal, GoalMilestone } from '../../types';
+import { useAutoRefresh } from '../../lib/useAutoRefresh';
 
 export function useGoals() {
   const { dataClient, user } = useApp();
@@ -30,6 +31,9 @@ export function useGoals() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // Pull changes made by the same account on another device.
+  useAutoRefresh(refresh);
 
   async function createGoal(input: Parameters<typeof dataClient.createGoal>[0]) {
     await dataClient.createGoal(input);
