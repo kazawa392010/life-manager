@@ -11,13 +11,18 @@ export function WakeUpModal({
 }) {
   const [answer, setAnswer] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  async function handleConfirm() {
+  async function handleConfirm(value = answer) {
+    if (submitting) return;
     setSubmitting(true);
+    setError(null);
     try {
-      const result = await wakeUp.confirm(answer);
+      const result = await wakeUp.confirm(value);
       setAnswer('');
       if (result.ok) onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
     } finally {
       setSubmitting(false);
     }
@@ -27,6 +32,7 @@ export function WakeUpModal({
     <Modal title="Xác nhận thức dậy" onClose={onClose}>
       <div className="space-y-4">
         <p className="text-sm text-muted">Chào buổi sáng! Hãy xác nhận rằng bạn đã thức dậy.</p>
+        {error && <p className="text-sm text-danger">{error}</p>}
 
         {wakeUp.challenge ? (
           <div className="space-y-3">
@@ -41,10 +47,7 @@ export function WakeUpModal({
                     key={choice}
                     className="btn-secondary"
                     disabled={submitting}
-                    onClick={() => {
-                      setAnswer(choice);
-                      void wakeUp.confirm(choice).then((r) => r.ok && onClose());
-                    }}
+                    onClick={() => void handleConfirm(choice)}
                   >
                     {choice}
                   </button>
