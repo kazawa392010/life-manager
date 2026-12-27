@@ -42,6 +42,7 @@ export default function MotivationPage() {
       {error && <p className="text-sm text-danger">{error}</p>}
       {loading && !draft && <p className="text-sm text-muted">Đang tải...</p>}
 
+      <div className="motivation-layout">
       {draft && (
         <div className="card space-y-4 p-5">
           {FIELDS.map(({ key, label, placeholder }) => (
@@ -63,6 +64,7 @@ export default function MotivationPage() {
       )}
 
       <VisionBoard images={images} imageUrls={imageUrls} onAdd={addImage} onUpdate={updateImage} onDelete={deleteImage} />
+      </div>
     </div>
   );
 }
