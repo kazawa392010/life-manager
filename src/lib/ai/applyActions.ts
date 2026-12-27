@@ -63,7 +63,7 @@ export function buildTaskCreateInput(
       rangeStart: kind === 'date_range' ? rangeStart : undefined,
       rangeEnd: kind === 'date_range' ? rangeEnd : undefined,
       recurrenceEndDate: null,
-      dailyDueTime: typeof payload.dailyDueTime === 'string' ? payload.dailyDueTime : undefined,
+      dailyDueTime: kind === 'one_off' ? undefined : typeof payload.dailyDueTime === 'string' ? payload.dailyDueTime : undefined,
     },
     notification: { enabled: false },
     requiresEvidence: typeof payload.requiresEvidence === 'boolean' ? payload.requiresEvidence : false,
