@@ -175,7 +175,7 @@ export class SupabaseDataClient implements DataClient {
     }
     if (!data.session) {
       throw new Error(
-        'Tài khoản đã được tạo nhưng yêu cầu xác nhận email. Hãy tắt Confirm email trong Supabase Auth rồi đăng ký lại.',
+        'Tài khoản đã được tạo nhưng Supabase đang yêu cầu xác nhận email nên chưa có phiên đăng nhập. Tên đăng nhập của ứng dụng dùng email nội bộ không nhận thư; quản trị viên cần tắt Email Confirmations trong Supabase Auth để kiểu tài khoản này đăng nhập được. Tài khoản đã tạo, không cần đăng ký lại.',
       );
     }
     if (data.user) {
