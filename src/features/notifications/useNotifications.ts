@@ -23,6 +23,7 @@ import { useTaskBoard } from '../tasks/useTaskBoard';
 import type { AppNotification } from '../../types';
 import { buildDueNotifications } from '../../lib/notificationEngine';
 import { todayISODate } from '../../lib/dates';
+import { useAutoRefresh } from '../../lib/useAutoRefresh';
 
 const POLL_INTERVAL_MS = 60_000;
 
@@ -62,6 +63,8 @@ export function useNotifications() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  useAutoRefresh(refresh);
 
   // Computes what SHOULD be notified right now and writes any new ones.
   const scanForDueNotifications = useCallback(async () => {
