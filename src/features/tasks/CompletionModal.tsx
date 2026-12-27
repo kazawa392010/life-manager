@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Camera, Image as ImageIcon, Loader2 } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
 import { useApp } from '../../context/AppContext';
