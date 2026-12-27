@@ -21,15 +21,30 @@ export function AppLayout() {
         <SceneDecor theme={theme} />
       )}
       <Sidebar />
-      <div className="relative z-[1] flex min-w-0 flex-1 flex-col">
+      <div className="app-content relative z-[1] flex min-w-0 flex-1 flex-col">
         <DemoBanner />
         <WakeUpGate />
-        <div className="flex items-center justify-end gap-2 px-4 pt-3 md:px-8">
-          <SyncStatusBadge />
-          <NotificationBell />
-        </div>
+        <header className="app-topbar flex shrink-0 items-center justify-between gap-3 px-4 sm:px-6 xl:px-10">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white shadow-glow-sm md:hidden"
+              style={{ backgroundImage: 'linear-gradient(135deg, rgb(var(--color-accent)), rgb(var(--color-accent-2)))' }}
+            >
+              <span className="text-sm font-bold">H</span>
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold tracking-tight text-text md:hidden">Hành Trình</p>
+              <p className="hidden text-sm font-semibold tracking-tight text-text md:block">Không gian cá nhân</p>
+              <p className="hidden text-xs text-muted md:block">Sắp xếp công việc, mục tiêu và tiến độ</p>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <SyncStatusBadge />
+            <NotificationBell />
+          </div>
+        </header>
         <main className="app-main min-h-0 min-w-0 flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-4xl px-4 py-6 md:px-8">
+          <div className="page-frame">
             <Outlet />
           </div>
         </main>
