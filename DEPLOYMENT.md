@@ -16,8 +16,8 @@ Cloudflare Pages project:
 - Compatibility flag: `nodejs_compat` (dùng cho thư viện Web Push chạy ở
   Pages Functions).
 
-Khi push lên `main`, Cloudflare Pages tự build và deploy. Không cần Netlify
-hay proxy sang hosting khác.
+Khi push lên `main`, Cloudflare Pages tự build và deploy. Toàn bộ frontend
+và API của ứng dụng chạy trên hạ tầng Cloudflare.
 
 ## 3. Environment variables
 
