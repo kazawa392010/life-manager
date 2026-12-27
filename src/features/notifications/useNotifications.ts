@@ -11,7 +11,7 @@
 //
 // What this hook does NOT do: deliver anything while the tab is closed.
 // That requires a real Web Push subscription (./usePushSubscription.ts) and
-// a deployed backend (netlify/functions/notify-scheduled.ts) with real VAPID
+// the Cloudflare Pages Function `functions/api/notify-scheduled.ts` with real VAPID
 // keys configured — see src/features/notifications/README.md for exactly
 // what is real vs. what needs deployment to activate.
 // ===========================================================================
@@ -23,6 +23,7 @@ import { useTaskBoard } from '../tasks/useTaskBoard';
 import type { AppNotification } from '../../types';
 import { buildDueNotifications } from '../../lib/notificationEngine';
 import { todayISODate } from '../../lib/dates';
+import { useAutoRefresh } from '../../lib/useAutoRefresh';
 
 const POLL_INTERVAL_MS = 60_000;
 
@@ -62,6 +63,8 @@ export function useNotifications() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  useAutoRefresh(refresh);
 
   // Computes what SHOULD be notified right now and writes any new ones.
   const scanForDueNotifications = useCallback(async () => {

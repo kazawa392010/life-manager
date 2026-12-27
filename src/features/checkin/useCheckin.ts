@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import type { DailyCheckin, TaskOccurrence } from '../../types';
 import { todayISODate } from '../../lib/dates';
+import { useAutoRefresh } from '../../lib/useAutoRefresh';
 
 export function useCheckinHistory(limit = 60) {
   const { dataClient, user } = useApp();
@@ -25,6 +26,8 @@ export function useCheckinHistory(limit = 60) {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  useAutoRefresh(refresh);
 
   return { history, loading, error, refresh };
 }

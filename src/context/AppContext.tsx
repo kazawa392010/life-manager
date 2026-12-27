@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react';
 import { getDataClient, isSupabaseConfigured, type DataClient } from '../lib/dataClient';
 import type { AuthUser, UserPreferences } from '../types';
+import { useAutoRefresh } from '../lib/useAutoRefresh';
 
 interface AppContextValue {
   dataClient: DataClient;
@@ -63,6 +64,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const prefs = await dataClient.getPreferences(user.id);
     setPreferences(prefs);
   }, [dataClient, user]);
+
+  // Refresh shared preferences after returning to the app and periodically.
+  useAutoRefresh(refreshPreferences);
 
   const updatePreferences = useCallback(
     async (patch: Partial<UserPreferences>) => {

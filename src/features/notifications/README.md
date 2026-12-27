@@ -4,7 +4,7 @@ Thư mục này chứa phần client của hệ thống thông báo và xác nh�
 nâng cao. Logic "thông báo nào đang đến hạn" KHÔNG nằm ở đây — nó sống ở
 `src/lib/notificationEngine.ts` (hàm thuần `buildDueNotifications`), được
 dùng chung bởi cả client (polling trong tab đang mở) lẫn backend
-(`netlify/functions/notify-scheduled.ts`, chạy định kỳ kể cả khi không ai
+(`functions/api/notify-scheduled.ts`, được Cloudflare Cron Worker gọi định kỳ kể cả khi không ai
 mở app). Chung một nguồn logic để tránh lệch pha giữa client/server — cùng
 rủi ro đã từng gặp với `recurrence.ts` so với RPC `ensure_task_occurrences`.
 
@@ -36,13 +36,12 @@ thông báo đẩy thật sự khi đã đóng app/trình duyệt, cần TOÀN B
 
 1. Một project Supabase thật đang chạy (không phải demo/local).
 2. Cặp khóa VAPID (`npx web-push generate-vapid-keys`): `VAPID_PUBLIC_KEY` +
-   `VAPID_PRIVATE_KEY` + `VAPID_SUBJECT` cấu hình trên Netlify (biến môi
+   `VAPID_PRIVATE_KEY` + `VAPID_SUBJECT` cấu hình trong Cloudflare Pages (biến môi
    trường server), và `VITE_VAPID_PUBLIC_KEY` (= VAPID_PUBLIC_KEY) cấu hình
    ở build time cho frontend.
-3. Site đã deploy lên Netlify (Scheduled Functions không chạy ở `vite dev`
-   cục bộ) — xem `netlify.toml` (`notify-scheduled` chạy mỗi 15 phút) và
-   `netlify/functions/README.md`.
+3. Site đã deploy lên Cloudflare Pages; Cloudflare Worker `life-manager-notify-cron`
+   gọi Pages Function `functions/api/notify-scheduled.ts` mỗi 15 phút. Secrets
+   được cấu hình trong Cloudflare Dashboard.
 
 Nếu thiếu bất kỳ điều kiện nào ở trên, `notify-scheduled.ts` trả về 501 với
-thông báo lỗi rõ ràng thay vì giả vờ đã gửi — đúng quy ước "trung thực" của
-dự án (xem `ai-assistant.ts`).
+thông báo lỗi rõ ràng thay vì giả vờ đã gửi.
