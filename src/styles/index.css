@@ -254,3 +254,120 @@ h1, h2, h3, h4 {
   @apply flex h-12 w-12 items-center justify-center rounded-full text-accent;
   background-image: linear-gradient(135deg, rgb(var(--color-accent) / 0.18), rgb(var(--color-accent-2) / 0.18));
 }
+
+
+/* Mobile layout: viewport sizing, safe areas and touch-friendly controls. */
+.app-shell {
+  height: 100dvh;
+  min-height: 100svh;
+}
+
+.app-main {
+  min-height: 0;
+  min-width: 0;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: calc(4.75rem + env(safe-area-inset-bottom));
+}
+
+.mobile-bottom-nav {
+  min-height: calc(4.25rem + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: max(0.25rem, env(safe-area-inset-left));
+  padding-right: max(0.25rem, env(safe-area-inset-right));
+}
+
+.mobile-bottom-nav > a {
+  min-width: 0;
+  min-height: 3.9rem;
+  flex: 1 1 0;
+  justify-content: center;
+  padding: 0.55rem 0.1rem 0.35rem;
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.mobile-bottom-nav > a > svg {
+  flex: 0 0 auto;
+}
+
+.modal-panel {
+  max-height: calc(100dvh - env(safe-area-inset-top) - 0.75rem);
+  padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
+}
+
+html,
+body,
+#root {
+  min-width: 320px;
+  min-height: 100%;
+}
+
+body {
+  overflow-x: hidden;
+}
+
+@media (max-width: 767px) {
+  body {
+    background-attachment: scroll;
+  }
+
+  .page-title {
+    font-size: clamp(1.35rem, 5.3vw, 1.65rem);
+  }
+
+  main {
+    min-width: 0;
+  }
+
+  main header {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  main header h1 {
+    min-width: 0;
+  }
+
+  main header > .btn-primary {
+    white-space: nowrap;
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+    font-size: 0.85rem;
+  }
+
+  .tab-bar {
+    max-width: 100%;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .tab-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .card {
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (min-width: 768px) {
+  .app-shell {
+    height: 100dvh;
+  }
+
+  .app-main {
+    padding-bottom: 0;
+  }
+}

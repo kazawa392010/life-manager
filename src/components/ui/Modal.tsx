@@ -23,7 +23,7 @@ export function Modal({
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-[rgb(var(--color-shadow))]/60 p-0 backdrop-blur-sm md:items-center md:p-4">
       <div
-        className={`card relative max-h-[90vh] w-full overflow-y-auto rounded-b-none !bg-surface p-5 shadow-card-lg animate-pop md:rounded-xl2 md:p-6 ${
+        className={`modal-panel card relative w-full overflow-y-auto rounded-t-2xl rounded-b-none !bg-surface p-4 shadow-card-lg animate-pop md:max-h-[90vh] md:rounded-xl2 md:p-6 ${
           wide ? 'max-w-2xl' : 'max-w-md'
         }`}
       >

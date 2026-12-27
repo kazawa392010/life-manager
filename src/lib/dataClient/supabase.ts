@@ -43,6 +43,9 @@ const MOTIVATION_BUCKET = 'motivation-images';
 const CUSTOM_BG_BUCKET = 'custom-backgrounds';
 
 const INTERNAL_AUTH_DOMAIN = 'users.example.com';
+// Accounts created by early desktop builds used this synthetic domain.
+// It cannot receive email, but existing passwords remain valid in Supabase Auth.
+const LEGACY_INTERNAL_AUTH_DOMAINS = ['life-manager.local'];
 
 export function normalizeUsername(username: string): string {
   return username.trim().toLowerCase();
@@ -57,21 +60,29 @@ export function usernameToAuthEmail(username: string): string {
   return `${normalized}@${INTERNAL_AUTH_DOMAIN}`;
 }
 
-export function loginIdentifierToAuthEmail(identifier: string): string {
+export function loginIdentifierToAuthEmails(identifier: string): string[] {
   const value = identifier.trim();
   if (!value) throw new Error('Vui lòng nhập tên đăng nhập hoặc email.');
 
-  // Existing accounts created through the Supabase dashboard may use a real
-  // email address. New accounts continue to use the username-only alias.
+  // Actual email addresses (e.g. users created from the Supabase dashboard)
+  // are used as entered. Username accounts use synthetic email aliases.
   if (value.includes('@')) {
     const email = value.toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       throw new Error('Email đăng nhập không hợp lệ.');
     }
-    return email;
+    return [email];
   }
 
-  return usernameToAuthEmail(value);
+  const normalized = normalizeUsername(value);
+  const primary = usernameToAuthEmail(normalized);
+  const legacy = LEGACY_INTERNAL_AUTH_DOMAINS.map((domain) => `${normalized}@${domain}`);
+  return [...new Set([primary, ...legacy])];
+}
+
+/** Canonical auth email used when creating new username accounts. */
+export function loginIdentifierToAuthEmail(identifier: string): string {
+  return loginIdentifierToAuthEmails(identifier)[0];
 }
 
 export function createSupabaseClient(url: string, anonKey: string): SupabaseClient {
@@ -120,17 +131,30 @@ export class SupabaseDataClient implements DataClient {
   }
 
   async signInWithPassword(username: string, password: string): Promise<AuthUser> {
-    const { error } = await this.db.auth.signInWithPassword({
-      email: loginIdentifierToAuthEmail(username),
-      password,
-    });
-    if (error) {
-      const authError = error as Error & { code?: string; status?: number };
-      throw new Error(mapAuthError(authError.message, authError.code, authError.status));
+    const emailAliases = loginIdentifierToAuthEmails(username);
+    let lastAuthError: (Error & { code?: string; status?: number }) | null = null;
+
+    // Try the current alias first, then aliases used by older builds.
+    // Retry only invalid credentials; rate limits and other errors are final.
+    for (const email of emailAliases) {
+      const { error } = await this.db.auth.signInWithPassword({ email, password });
+      if (!error) {
+        const user = await this.getCurrentUser();
+        if (!user) throw new Error('Đăng nhập thành công nhưng không tải được hồ sơ người dùng.');
+        return user;
+      }
+
+      lastAuthError = error as Error & { code?: string; status?: number };
+      const invalidCredentials =
+        lastAuthError.code === 'invalid_credentials' ||
+        /invalid login credentials/i.test(lastAuthError.message);
+      if (!invalidCredentials) break;
     }
-    const user = await this.getCurrentUser();
-    if (!user) throw new Error('Đăng nhập thất bại.');
-    return user;
+
+    if (lastAuthError) {
+      throw new Error(mapAuthError(lastAuthError.message, lastAuthError.code, lastAuthError.status));
+    }
+    throw new Error('Đăng nhập thất bại. Vui lòng kiểm tra tên đăng nhập và mật khẩu.');
   }
 
   async signUpWithPassword(username: string, password: string, displayName: string): Promise<AuthUser> {
@@ -151,7 +175,7 @@ export class SupabaseDataClient implements DataClient {
     }
     if (!data.session) {
       throw new Error(
-        'Tài khoản đã được tạo nhưng yêu cầu xác nhận email. Hãy tắt Confirm email trong Supabase Auth rồi đăng ký lại.',
+        'Tài khoản đã được tạo nhưng Supabase đang yêu cầu xác nhận email nên chưa có phiên đăng nhập. Tên đăng nhập của ứng dụng dùng email nội bộ không nhận thư; quản trị viên cần tắt Email Confirmations trong Supabase Auth để kiểu tài khoản này đăng nhập được. Tài khoản đã tạo, không cần đăng ký lại.',
       );
     }
     if (data.user) {
@@ -240,9 +264,9 @@ export class SupabaseDataClient implements DataClient {
   }
 
   // --- Occurrences --------------------------------------------------------
-  // Generating occurrences server-side (Netlify scheduled function / RPC) is
-  // the production design — see netlify/functions/README.md — because it
-  // must run even when nobody has the app open. The client call below is the
+  // Scheduled notification delivery runs through the Cloudflare Cron Worker
+  // and Pages Function. This RPC generates occurrences on demand when a user
+  // opens a date range before the scheduled notification pass. The client call below is the
   // same idempotent upsert, used for on-demand generation when the user
   // opens a date range before the scheduled job has caught up.
   async ensureAndListOccurrences(userId: string, startISO: string, endISO: string): Promise<TaskOccurrence[]> {
