@@ -27,10 +27,8 @@ import { buildSystemPrompt } from '../../src/lib/ai/prompt';
 import type { AiContextSnapshot } from '../../src/lib/ai/context';
 
 /**
- * Cheap-by-default routing:
- * - GPT-OSS 20B handles normal chat and every data-changing action.
- * - GPT-OSS 120B is reserved for clearly complex, read-only reasoning.
- * The local classifier adds no extra model call or token cost.
+ * Model routing uses 20B for ordinary/actions and 120B for complex analysis.
+ * Either supported model can serve as a transient-error fallback.
  */
 const DEFAULT_MODEL = 'openai/gpt-oss-20b';
 const DEFAULT_COMPLEX_MODEL = 'openai/gpt-oss-120b';
