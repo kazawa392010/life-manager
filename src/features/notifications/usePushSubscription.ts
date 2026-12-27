@@ -3,10 +3,10 @@
 // (delivery while the tab/PWA is closed). This is the part that genuinely
 // needs a deployed backend to do anything: without
 //   1. a VAPID key pair configured (VITE_VAPID_PUBLIC_KEY on the client,
-//      VAPID_PRIVATE_KEY/VAPID_SUBJECT on the Netlify Function — see
+//      VAPID_PRIVATE_KEY/VAPID_SUBJECT on the Cloudflare Pages Function — see
 //      .env.example and DEPLOYMENT.md), and
-//   2. netlify/functions/notify-scheduled.ts actually deployed and running
-//      on its schedule (netlify.toml),
+//   2. functions/api/notify-scheduled.ts actually deployed and running
+//      on its schedule (Cloudflare Cron Worker),
 // `subscribe()` below will still succeed (the browser can always create a
 // push subscription against any valid VAPID key), the subscription will
 // still be saved — but nothing will ever arrive, because nothing is sending.
