@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { WakeUpModal } from '../src/features/wakeup/WakeUpModal';
 import type { useWakeUp } from '../src/features/wakeup/useWakeUp';
@@ -39,6 +39,6 @@ describe('WakeUpModal', () => {
     fireEvent.click(choice);
     expect(confirm).toHaveBeenCalledTimes(1);
 
-    resolve({ ok: true });
+    await act(async () => { resolve({ ok: true }); });
   });
 });
