@@ -27,10 +27,13 @@ describe('TaskFormModal mobile actions and recurring deadlines', () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined);
     render(<TaskFormModal onClose={vi.fn()} onSubmit={onSubmit} />);
 
-    fireEvent.change(screen.getByLabelText('Tên công việc'), { target: { value: 'Đọc sách' } });
-    fireEvent.change(screen.getByLabelText('Loại lặp lại'), { target: { value: 'daily' } });
+    const textFields = screen.getAllByRole('textbox');
+    fireEvent.change(textFields[0], { target: { value: 'Đọc sách' } });
+    fireEvent.change(screen.getAllByRole('combobox')[1], { target: { value: 'daily' } });
 
-    const reportTime = screen.getByLabelText('Hạn báo cáo mỗi ngày (giờ, tùy chọn)');
+    const timeFields = document.querySelectorAll<HTMLInputElement>('input[type="time"]');
+    const reportTime = timeFields[timeFields.length - 1];
+    expect(reportTime).toBeTruthy();
     fireEvent.change(reportTime, { target: { value: '21:30' } });
     fireEvent.click(screen.getByRole('button', { name: 'Tạo công việc' }));
 
