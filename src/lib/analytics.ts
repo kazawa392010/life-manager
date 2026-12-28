@@ -24,7 +24,7 @@ export function computeAnalytics(
   const skippedTasks = inPeriod.filter((o) => o.status === 'skipped').length;
   const postponeCount = inPeriod.filter((o) => o.status === 'postponed').length;
   const overdueCount = inPeriod.filter(
-    (o) => o.status === 'pending' && o.occurrenceDate < periodEnd,
+    (o) => (o.status === 'pending' || o.status === 'in_progress') && o.occurrenceDate < periodEnd,
   ).length;
   const notCompletedTasks = totalTasks - completedTasks - skippedTasks;
   const completionRate = totalTasks === 0 ? 0 : completedTasks / totalTasks;
