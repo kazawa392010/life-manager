@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { effectiveStatus } from '../src/lib/occurrenceStatus';
+import { effectiveStatus, isReportDeadlineClosed } from '../src/lib/occurrenceStatus';
 import type { TaskOccurrence } from '../src/types';
 
 const occurrence = (overrides: Partial<TaskOccurrence> = {}): TaskOccurrence => ({
@@ -20,21 +20,36 @@ const occurrence = (overrides: Partial<TaskOccurrence> = {}): TaskOccurrence => 
   ...overrides,
 });
 
-describe('effectiveStatus', () => {
-  it('keeps recurring work pending before its report time', () => {
+describe('report deadline', () => {
+  it('allows reporting before the configured time', () => {
+    expect(isReportDeadlineClosed('2026-12-27', '2026-12-27', '21:30', '21:29')).toBe(false);
     expect(effectiveStatus(occurrence(), '2026-12-27', '21:30', '21:29')).toBe('pending');
   });
 
-  it('marks unfinished daily work overdue after its report time', () => {
+  it('closes reporting exactly at and after the configured time', () => {
+    expect(isReportDeadlineClosed('2026-12-27', '2026-12-27', '21:30', '21:30')).toBe(true);
+    expect(isReportDeadlineClosed('2026-12-27', '2026-12-27', '21:30', '21:31')).toBe(true);
     expect(effectiveStatus(occurrence(), '2026-12-27', '21:30', '21:30')).toBe('overdue');
-    expect(effectiveStatus(occurrence({ status: 'in_progress' }), '2026-12-27', '21:30', '21:31')).toBe('overdue');
   });
 
-  it('does not mark completed work overdue', () => {
-    expect(effectiveStatus(occurrence({ status: 'completed' }), '2026-12-27', '21:30', '22:00')).toBe('completed');
+  it('does not close a future occurrence early', () => {
+    expect(isReportDeadlineClosed('2026-12-28', '2026-12-27', '21:30', '22:00')).toBe(false);
   });
 
-  it('still marks yesterday pending work overdue without a daily time', () => {
+  it('closes previous-day reports even without a custom time', () => {
+    expect(isReportDeadlineClosed('2026-12-26', '2026-12-27')).toBe(true);
     expect(effectiveStatus(occurrence({ occurrenceDate: '2026-12-26' }), '2026-12-27')).toBe('overdue');
+  });
+
+  it('marks previous-day work in progress overdue too', () => {
+    expect(effectiveStatus(
+      occurrence({ occurrenceDate: '2026-12-26', status: 'in_progress' }),
+      '2026-12-27',
+    )).toBe('overdue');
+  });
+
+  it('does not mark completed or skipped work overdue', () => {
+    expect(effectiveStatus(occurrence({ status: 'completed' }), '2026-12-27', '21:30', '22:00')).toBe('completed');
+    expect(effectiveStatus(occurrence({ status: 'skipped' }), '2026-12-27', '21:30', '22:00')).toBe('skipped');
   });
 });
