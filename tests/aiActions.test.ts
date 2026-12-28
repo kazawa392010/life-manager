@@ -23,10 +23,10 @@ describe('validateAiAction — structural gatekeeping', () => {
   it('accepts every member of ALLOWED_AI_ACTIONS given a minimally valid payload', () => {
     const minimalPayloads: Record<string, Record<string, unknown>> = {
       create_task: { title: 'Đọc sách' },
-      update_task: { taskId: 't1' },
+      update_task: { taskId: 't1', title: 'Tên mới' },
       reschedule_task: { occurrenceId: 'o1', newDate: '2026-12-20' },
       create_goal: { title: 'Học tiếng Anh' },
-      update_goal: { goalId: 'g1' },
+      update_goal: { goalId: 'g1', title: 'Mục tiêu mới' },
       create_milestone: { goalId: 'g1', title: 'Bước 1' },
       create_schedule: { tasks: [{ title: 'Việc 1' }] },
       generate_report: { text: 'Tuần này bạn làm tốt lắm.' },
@@ -36,6 +36,12 @@ describe('validateAiAction — structural gatekeeping', () => {
       const result = validateAiAction({ type, payload: minimalPayloads[type] });
       expect('action' in result, `expected ${type} to validate`).toBe(true);
     }
+  });
+
+  it('rejects update actions that contain an ID but no actual changes', () => {
+    expect('rejection' in validateAiAction({ type: 'update_task', payload: { taskId: 't1' } })).toBe(true);
+    expect('rejection' in validateAiAction({ type: 'update_task', payload: { taskId: 't1', title: '   ' } })).toBe(true);
+    expect('rejection' in validateAiAction({ type: 'update_goal', payload: { goalId: 'g1' } })).toBe(true);
   });
 
   it('rejects create_task missing the required title', () => {

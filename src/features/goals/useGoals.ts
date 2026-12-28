@@ -36,12 +36,14 @@ export function useGoals() {
   useAutoRefresh(refresh);
 
   async function createGoal(input: Parameters<typeof dataClient.createGoal>[0]) {
-    await dataClient.createGoal(input);
+    const created = await dataClient.createGoal(input);
     await refresh();
+    return created;
   }
   async function updateGoal(id: string, patch: Partial<Goal>) {
-    await dataClient.updateGoal(id, patch);
+    const updated = await dataClient.updateGoal(id, patch);
     await refresh();
+    return updated;
   }
   async function deleteGoal(id: string) {
     await dataClient.deleteGoal(id);
@@ -49,8 +51,9 @@ export function useGoals() {
   }
   async function addMilestone(goalId: string, title: string, targetDate: string | null) {
     const order = (milestonesByGoal[goalId]?.length ?? 0) + 1;
-    await dataClient.createMilestone({ goalId, title, targetDate, isDone: false, completedAt: null, order });
+    const created = await dataClient.createMilestone({ goalId, title, targetDate, isDone: false, completedAt: null, order });
     await refresh();
+    return created;
   }
   async function toggleMilestone(id: string, isDone: boolean) {
     await dataClient.updateMilestone(id, { isDone });

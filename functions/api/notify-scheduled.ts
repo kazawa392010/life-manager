@@ -53,7 +53,8 @@ import {
   taskRowToDomain,
   wakeUpLogRowToDomain,
 } from '../../src/lib/dataClient/supabase';
-import { addDaysISO, toISODateInTimezone } from '../../src/lib/dates';
+import { addDaysISO, combineDateTimeInTimezone, toISODateInTimezone } from '../../src/lib/dates';
+import { datesForTask } from '../../src/lib/recurrence';
 import type { Goal, Task, TaskOccurrence } from '../../src/types';
 
 // Overridable via env (read inside the Cloudflare Pages environment
@@ -173,7 +174,7 @@ async function dispatchScheduledNotifications(env: Env) {
       const rangeStart = addDaysISO(today, -OCCURRENCE_DAYS_BACK);
       const rangeEnd = addDaysISO(today, OCCURRENCE_DAYS_FORWARD);
 
-      const [tasksRes, occRes, goalsRes, wakeUpLogRes] = await Promise.all([
+      const [tasksRes, occRes, sourceOccRes, goalsRes, wakeUpLogRes] = await Promise.all([
         db.from('tasks').select('*').eq('user_id', userId).eq('is_archived', false),
         db
           .from('task_occurrences')
@@ -181,18 +182,67 @@ async function dispatchScheduledNotifications(env: Env) {
           .eq('user_id', userId)
           .gte('occurrence_date', rangeStart)
           .lte('occurrence_date', rangeEnd),
+        db
+          .from('task_occurrences')
+          .select('id,task_id,source_occurrence_date')
+          .eq('user_id', userId)
+          .gte('source_occurrence_date', rangeStart)
+          .lte('source_occurrence_date', rangeEnd),
         db.from('goals').select('*').eq('user_id', userId).eq('status', 'active'),
         db.from('wake_up_logs').select('*').eq('user_id', userId).eq('log_date', today).maybeSingle(),
       ]);
-      if (tasksRes.error || occRes.error || goalsRes.error || wakeUpLogRes.error) {
+      if (tasksRes.error || occRes.error || sourceOccRes.error || goalsRes.error || wakeUpLogRes.error) {
         errors.push(
-          `user ${userId}: ${tasksRes.error?.message || occRes.error?.message || goalsRes.error?.message || wakeUpLogRes.error?.message}`,
+          `user ${userId}: ${tasksRes.error?.message || occRes.error?.message || sourceOccRes.error?.message || goalsRes.error?.message || wakeUpLogRes.error?.message}`,
         );
         continue;
       }
 
       const tasks: Task[] = (tasksRes.data ?? []).map(taskRowToDomain);
-      const occurrences: TaskOccurrence[] = (occRes.data ?? []).map(occRowToDomain);
+      const existingSourceKeys = new Set(
+        (sourceOccRes.data ?? []).map((row: any) => `${row.task_id}|${row.source_occurrence_date}`),
+      );
+      const missingOccurrences = tasks.flatMap((task) =>
+        datesForTask(task, rangeStart, rangeEnd, prefs.timezone)
+          .filter((date) => !existingSourceKeys.has(`${task.id}|${date}`))
+          .map((date) => ({
+            task_id: task.id,
+            user_id: userId,
+            occurrence_date: date,
+            source_occurrence_date: date,
+            status: 'pending',
+            priority: task.priority,
+            scheduled_start: task.startTime
+              ? combineDateTimeInTimezone(date, task.startTime, prefs.timezone)
+              : null,
+            scheduled_end: task.endTime
+              ? combineDateTimeInTimezone(date, task.endTime, prefs.timezone)
+              : null,
+            evidence_required: task.requiresEvidence,
+          })),
+      );
+
+      let generatedOccurrenceRows: any[] = [];
+      if (missingOccurrences.length > 0) {
+        const { data, error: generationError } = await db
+          .from('task_occurrences')
+          .upsert(missingOccurrences, {
+            onConflict: 'task_id,source_occurrence_date',
+            ignoreDuplicates: true,
+          })
+          .select('*');
+        if (generationError) {
+          errors.push(`user ${userId}: occurrence generation failed: ${generationError.message}`);
+        } else {
+          generatedOccurrenceRows = data ?? [];
+        }
+      }
+
+      const occurrences: TaskOccurrence[] = [
+        ...(occRes.data ?? []),
+        ...generatedOccurrenceRows,
+      ].map(occRowToDomain)
+        .filter((occurrence) => occurrence.occurrenceDate >= rangeStart && occurrence.occurrenceDate <= rangeEnd);
       const goals: Goal[] = (goalsRes.data ?? []).map(goalRowToDomain);
       const wakeUpLog = wakeUpLogRes.data ? wakeUpLogRowToDomain(wakeUpLogRes.data) : null;
 

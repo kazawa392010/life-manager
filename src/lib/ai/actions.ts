@@ -136,8 +136,8 @@ const PAYLOAD_VALIDATORS: Record<AiActionType, PayloadValidator> = {
       ['requiresEvidence', { ok: true, value: boolVal(p.requiresEvidence) }],
     ]),
 
-  update_task: (p) =>
-    collect([
+  update_task: (p) => {
+    const result = collect([
       ['taskId', str(p.taskId, 'taskId', { required: true })],
       ['title', str(p.title, 'title', { max: 200 })],
       ['description', str(p.description, 'description', { max: 2000 })],
@@ -146,7 +146,13 @@ const PAYLOAD_VALIDATORS: Record<AiActionType, PayloadValidator> = {
       ['dueDate', dateVal(p.dueDate, 'dueDate')],
       ['startTime', timeVal(p.startTime, 'startTime')],
       ['endTime', timeVal(p.endTime, 'endTime')],
-    ]),
+    ]);
+    if (!result.ok) return result;
+    if (Object.keys(result.value).every((key) => key === 'taskId')) {
+      return { ok: false, reason: 'Đề xuất cập nhật công việc không có trường nào thay đổi.' };
+    }
+    return result;
+  },
 
   reschedule_task: (p) =>
     collect([
@@ -165,8 +171,8 @@ const PAYLOAD_VALIDATORS: Record<AiActionType, PayloadValidator> = {
       ['remindDaily', { ok: true, value: boolVal(p.remindDaily) }],
     ]),
 
-  update_goal: (p) =>
-    collect([
+  update_goal: (p) => {
+    const result = collect([
       ['goalId', str(p.goalId, 'goalId', { required: true })],
       ['title', str(p.title, 'title', { max: 200 })],
       ['description', str(p.description, 'description', { max: 2000 })],
@@ -174,7 +180,13 @@ const PAYLOAD_VALIDATORS: Record<AiActionType, PayloadValidator> = {
       ['priority', enumVal(p.priority, 'priority', PRIORITIES)],
       ['dueDate', dateVal(p.dueDate, 'dueDate')],
       ['status', enumVal(p.status, 'status', GOAL_STATUSES)],
-    ]),
+    ]);
+    if (!result.ok) return result;
+    if (Object.keys(result.value).every((key) => key === 'goalId')) {
+      return { ok: false, reason: 'Đề xuất cập nhật mục tiêu không có trường nào thay đổi.' };
+    }
+    return result;
+  },
 
   create_milestone: (p) =>
     collect([

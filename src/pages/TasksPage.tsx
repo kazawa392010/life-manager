@@ -6,7 +6,7 @@ import { OccurrenceCard } from '../features/tasks/OccurrenceCard';
 import { TaskFormModal } from '../features/tasks/TaskFormModal';
 import { CompletionModal } from '../features/tasks/CompletionModal';
 import { MonthCalendar } from '../features/tasks/MonthCalendar';
-import { addDaysISO, todayISODate, weekRangeISO } from '../lib/dates';
+import { addDaysISO, DEFAULT_TIMEZONE, timeHHMMInTimezone, todayISODate, weekRangeISO } from '../lib/dates';
 import { effectiveStatus } from '../lib/occurrenceStatus';
 import type { Task } from '../types';
 
@@ -31,8 +31,9 @@ export default function TasksPage() {
   const [completing, setCompleting] = useState<OccurrenceWithTask | null>(null);
   const [selectedMonthDay, setSelectedMonthDay] = useState<string | null>(null);
 
-  const tz = preferences?.timezone;
+  const tz = preferences?.timezone ?? DEFAULT_TIMEZONE;
   const today = todayISODate(tz);
+  const nowHHMM = timeHHMMInTimezone(new Date(), tz);
   const tomorrow = addDaysISO(today, 1);
   const [weekStart, weekEnd] = weekRangeISO(today, tz);
 
@@ -40,13 +41,13 @@ export default function TasksPage() {
   const tomorrowOccs = occurrencesWithTask.filter((o) => o.occurrenceDate === tomorrow);
   const weekOccs = occurrencesWithTask.filter((o) => o.occurrenceDate >= weekStart && o.occurrenceDate <= weekEnd);
   const unfinishedOccs = occurrencesWithTask.filter((o) => {
-    const s = effectiveStatus(o, today);
-    return s === 'pending' || s === 'overdue' || s === 'postponed';
+    const s = effectiveStatus(o, today, o.task.recurrence.dailyDueTime, nowHHMM);
+    return s === 'pending' || s === 'in_progress' || s === 'overdue' || s === 'postponed';
   });
   const historyOccs = useMemo(
     () =>
       occurrencesWithTask
-        .filter((o) => o.status === 'completed' || o.status === 'skipped')
+        .filter((o) => o.status === 'completed' || o.status === 'skipped' || o.status === 'postponed')
         .sort((a, b) => (a.occurrenceDate < b.occurrenceDate ? 1 : -1)),
     [occurrencesWithTask],
   );

@@ -70,8 +70,9 @@ export function useTaskBoard(daysBack = 60, daysForward = 60) {
     return created;
   }
   async function updateTask(id: string, patch: Partial<Task>) {
-    await dataClient.updateTask(id, patch);
+    const updated = await dataClient.updateTask(id, patch);
     await refresh();
+    return updated;
   }
   async function deleteTask(id: string) {
     await dataClient.deleteTask(id);
@@ -86,8 +87,9 @@ export function useTaskBoard(daysBack = 60, daysForward = 60) {
     await refresh();
   }
   async function rescheduleOccurrence(id: string, newDateISO: string) {
-    await dataClient.rescheduleOccurrence(id, newDateISO);
+    const updated = await dataClient.rescheduleOccurrence(id, newDateISO);
     await refresh();
+    return updated;
   }
 
   return {

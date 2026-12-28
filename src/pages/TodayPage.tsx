@@ -7,7 +7,7 @@ import { OccurrenceCard } from '../features/tasks/OccurrenceCard';
 import { TaskFormModal } from '../features/tasks/TaskFormModal';
 import { CompletionModal } from '../features/tasks/CompletionModal';
 import { ProgressBar } from '../components/ui/ProgressBar';
-import { addDaysISO, todayISODate, formatHumanDate } from '../lib/dates';
+import { addDaysISO, DEFAULT_TIMEZONE, timeHHMMInTimezone, todayISODate, formatHumanDate } from '../lib/dates';
 import { effectiveStatus } from '../lib/occurrenceStatus';
 import { computeAnalytics } from '../lib/analytics';
 import { detectMotivationDip, MOTIVATION_DIP_MESSAGE } from '../lib/motivationSignals';
@@ -26,20 +26,24 @@ export default function TodayPage() {
   const [dismissedDipReason, setDismissedDipReason] = useState<string | null>(null);
   const navigate = useNavigate();
 
-  const today = todayISODate(preferences?.timezone);
-  const todayOccs = useMemo(
+  const timezone = preferences?.timezone ?? DEFAULT_TIMEZONE;
+  const today = todayISODate(timezone);
+  const nowHHMM = timeHHMMInTimezone(new Date(), timezone);
+  const allTodayOccs = useMemo(
     () => occurrencesWithTask.filter((o) => o.occurrenceDate === today).sort(sortByPriorityAndTime),
     [occurrencesWithTask, today],
   );
   const overdueOccs = useMemo(
-    () =>
-      occurrencesWithTask.filter((o) => effectiveStatus(o, today) === 'overdue').sort((a, b) =>
-        a.occurrenceDate < b.occurrenceDate ? -1 : 1,
-      ),
-    [occurrencesWithTask, today],
+    () => occurrencesWithTask
+      .filter((o) => effectiveStatus(o, today, o.task.recurrence.dailyDueTime, nowHHMM) === 'overdue')
+      .sort((a, b) => a.occurrenceDate.localeCompare(b.occurrenceDate)),
+    [occurrencesWithTask, today, nowHHMM],
+  );
+  const todayOccs = allTodayOccs.filter(
+    (o) => effectiveStatus(o, today, o.task.recurrence.dailyDueTime, nowHHMM) !== 'overdue',
   );
 
-  const doneCount = todayOccs.filter((o) => o.status === 'completed').length;
+  const doneCount = allTodayOccs.filter((o) => o.status === 'completed').length;
 
   // feature_5 — proactive motivation nudge: a free, instant heuristic over
   // already-computed analytics (no AI call here; see src/lib/motivationSignals.ts).
@@ -88,15 +92,15 @@ export default function TodayPage() {
         </div>
       )}
 
-      {todayOccs.length > 0 && (
+      {allTodayOccs.length > 0 && (
         <div className="card p-4">
           <div className="mb-2.5 flex items-baseline justify-between">
             <p className="text-sm font-medium text-muted">Tiến độ hôm nay</p>
             <p className="text-sm font-bold text-text">
-              {doneCount}<span className="text-muted">/{todayOccs.length}</span>
+              {doneCount}<span className="text-muted">/{allTodayOccs.length}</span>
             </p>
           </div>
-          <ProgressBar percent={todayOccs.length ? (doneCount / todayOccs.length) * 100 : 0} />
+          <ProgressBar percent={allTodayOccs.length ? (doneCount / allTodayOccs.length) * 100 : 0} />
         </div>
       )}
 
@@ -128,7 +132,7 @@ export default function TodayPage() {
 
         <section className="min-w-0">
           <h2 className="section-label mb-2.5 text-muted">Hôm nay</h2>
-          {todayOccs.length === 0 && !loading ? (
+          {todayOccs.length === 0 && allTodayOccs.length === 0 && !loading ? (
             <div className="empty-state">
               <span className="empty-state-icon">
                 <Sun className="h-6 w-6" />
@@ -136,6 +140,10 @@ export default function TodayPage() {
               <p className="text-sm text-muted">
                 Chưa có công việc nào cho hôm nay. Nhấn "Thêm công việc" để bắt đầu.
               </p>
+            </div>
+          ) : todayOccs.length === 0 ? (
+            <div className="empty-state">
+              <p className="text-sm text-muted">Các hạn báo cáo hôm nay đã kết thúc. Không thể gửi kết quả muộn.</p>
             </div>
           ) : (
             <div className="space-y-2">

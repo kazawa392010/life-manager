@@ -5,12 +5,10 @@
 // VITE_SUPABASE_PUBLISHABLE_KEY are set (see src/lib/dataClient/index.ts).
 // Column names here must stay in sync with supabase/migrations/0001_init.sql.
 //
-// IMPORTANT — honesty note for whoever picks this up next (human or Claude):
-// this file has NOT been exercised against a live Supabase project in this
-// environment (no project/credentials exist here). It is written carefully
-// against the schema and the supabase-js v2 API, but it has not been run.
-// Before relying on it, connect a real project and smoke-test each method —
-// see PROJECT_STATUS.md "Chưa kiểm thử".
+// Live Supabase schema is connected and the report-deadline trigger has been
+// applied and verified. The full DataClient surface is not covered by one
+// end-to-end test, so keep method-level tests and production smoke checks in
+// place when changing schema or storage behavior.
 // ===========================================================================
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
@@ -493,6 +491,15 @@ export class SupabaseDataClient implements DataClient {
 
   async addMotivationImage(userId: string, file: File, caption: string): Promise<MotivationImage> {
     validateImageFile(file);
+    const { data: lastImage, error: orderErr } = await this.db
+      .from('motivation_images')
+      .select('z_index')
+      .eq('user_id', userId)
+      .order('z_index', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (orderErr) throw new Error('Không thể xác định thứ tự ảnh động lực: ' + orderErr.message);
+    const nextZIndex = (lastImage?.z_index ?? 0) + 1;
     const path = `${userId}/${Date.now()}-${sanitizeFileName(file.name)}`;
     const { error: uploadErr } = await this.db.storage.from(MOTIVATION_BUCKET).upload(path, file, {
       contentType: file.type,
@@ -500,7 +507,7 @@ export class SupabaseDataClient implements DataClient {
     if (uploadErr) throw new Error('Tải ảnh lên thất bại: ' + uploadErr.message);
     const { data, error } = await this.db
       .from('motivation_images')
-      .insert({ user_id: userId, storage_path: path, caption, position_x: 20, position_y: 20, width: 220, height: 220, z_index: 1 })
+      .insert({ user_id: userId, storage_path: path, caption, position_x: 50, position_y: 50, width: 640, height: 480, z_index: nextZIndex })
       .select('*')
       .single();
     if (error) throw new Error('Không thể lưu ảnh động lực: ' + error.message);
@@ -1033,6 +1040,8 @@ export function occRowToDomain(row: any): TaskOccurrence {
     taskId: row.task_id,
     userId: row.user_id,
     occurrenceDate: row.occurrence_date,
+    sourceOccurrenceDate: row.source_occurrence_date ?? row.occurrence_date,
+    reportDeadline: row.report_deadline == null ? null : String(row.report_deadline).slice(0, 5),
     status: row.status,
     priority: row.priority,
     scheduledStart: row.scheduled_start,

@@ -77,6 +77,10 @@ export interface TaskOccurrence {
   taskId: UUID;
   userId: UUID;
   occurrenceDate: ISODate;
+  /** Immutable date this occurrence was originally generated for; occurrenceDate may move on postponement. */
+  sourceOccurrenceDate?: ISODate;
+  /** Immutable per-occurrence reporting cutoff captured when the occurrence is generated. */
+  reportDeadline?: string | null;
   status: TaskOccurrenceStatus;
   priority: TaskPriority; // can diverge from template (per-occurrence override)
   scheduledStart: ISODateTime | null;

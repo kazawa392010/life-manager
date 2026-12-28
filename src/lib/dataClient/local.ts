@@ -26,8 +26,8 @@ import type {
   WakeUpLog,
 } from '../../types';
 import { newId } from '../id';
-import { nowISO, compareISODate } from '../dates';
-import { DEFAULT_TIMEZONE } from '../dates';
+import { nowISO, compareISODate, DEFAULT_TIMEZONE, timeHHMMInTimezone, todayISODate } from '../dates';
+import { isReportDeadlineClosed, reportDeadlineMessage } from '../occurrenceStatus';
 import { datesForTask } from '../recurrence';
 import { calcGoalProgressPercent } from '../goalProgress';
 import {
@@ -217,7 +217,7 @@ export class LocalDataClient implements DataClient {
     const prefs = await this.getPreferences(userId);
     const tasks = await this.listTasks(userId);
     const existing = localTable.all<TaskOccurrence>(T_OCCURRENCES).filter((o) => o.userId === userId);
-    const existingKey = new Set(existing.map((o) => o.taskId + '|' + o.occurrenceDate));
+    const existingKey = new Set(existing.map((o) => o.taskId + '|' + (o.sourceOccurrenceDate ?? o.occurrenceDate)));
 
     const created: TaskOccurrence[] = [];
     for (const task of tasks) {
@@ -231,6 +231,8 @@ export class LocalDataClient implements DataClient {
           taskId: task.id,
           userId,
           occurrenceDate: d,
+          sourceOccurrenceDate: d,
+          reportDeadline: task.recurrence.dailyDueTime ?? null,
           status: 'pending',
           priority: task.priority,
           scheduledStart: task.startTime ? `${d}T${task.startTime}:00` : null,
@@ -262,6 +264,55 @@ export class LocalDataClient implements DataClient {
   async updateOccurrence(id: string, patch: Partial<TaskOccurrence>): Promise<TaskOccurrence> {
     const existing = localTable.get<TaskOccurrence>(T_OCCURRENCES, id);
     if (!existing) throw new Error('Không tìm thấy công việc trong ngày này.');
+
+    if (patch.reportDeadline !== undefined && patch.reportDeadline !== existing.reportDeadline) {
+      throw new Error('Hạn báo cáo của lượt công việc không thể thay đổi sau khi tạo.');
+    }
+    if (
+      patch.sourceOccurrenceDate !== undefined &&
+      patch.sourceOccurrenceDate !== (existing.sourceOccurrenceDate ?? existing.occurrenceDate)
+    ) {
+      throw new Error('Ngày gốc của lượt công việc không thể thay đổi sau khi tạo.');
+    }
+    if (
+      (patch.taskId !== undefined && patch.taskId !== existing.taskId) ||
+      (patch.userId !== undefined && patch.userId !== existing.userId)
+    ) {
+      throw new Error('Không thể chuyển lượt công việc sang mẫu hoặc tài khoản khác.');
+    }
+    const dateChanged = patch.occurrenceDate !== undefined && patch.occurrenceDate !== existing.occurrenceDate;
+    const isForwardReschedule =
+      dateChanged && patch.status === 'postponed' &&
+      patch.occurrenceDate! > existing.occurrenceDate &&
+      ['pending', 'in_progress', 'postponed'].includes(existing.status);
+    if (dateChanged && !isForwardReschedule) {
+      throw new Error('Chỉ được dời lượt công việc sang ngày sau bằng thao tác hoãn lịch.');
+    }
+    if (
+      ['completed', 'skipped'].includes(existing.status) &&
+      patch.status !== undefined && patch.status !== existing.status
+    ) {
+      throw new Error('Lượt công việc đã chốt kết quả và không thể thay đổi trạng thái.');
+    }
+    const reportStatuses = ['completed', 'skipped', 'postponed'];
+    const openStatuses = ['pending', 'in_progress', 'postponed'];
+    if (!isForwardReschedule && patch.status && reportStatuses.includes(patch.status) && openStatuses.includes(existing.status)) {
+      const task = localTable.get<Task>(T_TASKS, existing.taskId);
+      const preferences = await this.getPreferences(existing.userId);
+      const timezone = preferences.timezone || DEFAULT_TIMEZONE;
+      const reportDeadline = existing.reportDeadline !== undefined
+        ? existing.reportDeadline ?? undefined
+        : task?.recurrence.dailyDueTime;
+      const now = new Date();
+      if (isReportDeadlineClosed(
+        existing.occurrenceDate,
+        todayISODate(timezone),
+        reportDeadline,
+        timeHHMMInTimezone(now, timezone),
+      )) {
+        throw new Error(reportDeadlineMessage(reportDeadline));
+      }
+    }
     const next: TaskOccurrence = { ...existing, ...patch, id, updatedAt: nowISO() };
     return localTable.upsert(T_OCCURRENCES, next);
   }
@@ -407,10 +458,10 @@ export class LocalDataClient implements DataClient {
       userId,
       storagePath: key,
       caption,
-      positionX: 20 + ((existingCount * 37) % 50),
-      positionY: 20 + ((existingCount * 23) % 50),
-      width: 220,
-      height: 220,
+      positionX: 50,
+      positionY: 50,
+      width: 640,
+      height: 480,
       zIndex: existingCount + 1,
       createdAt: nowISO(),
     };

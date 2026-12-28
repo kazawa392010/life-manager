@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Modal } from '../../components/ui/Modal';
 import type { Task, TaskKind, TaskPriority } from '../../types';
-import { todayISODate } from '../../lib/dates';
+import { compareISODate, todayISODate } from '../../lib/dates';
 import { useApp } from '../../context/AppContext';
 
 const KIND_LABEL: Record<TaskKind, string> = {
@@ -67,6 +67,18 @@ export function TaskFormModal({
     }
     if (kind === 'date_range' && (!rangeStart || !rangeEnd)) {
       setError('Vui lòng chọn ngày bắt đầu và kết thúc.');
+      return;
+    }
+    if (kind === 'date_range' && compareISODate(rangeEnd, rangeStart) < 0) {
+      setError('Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.');
+      return;
+    }
+    if (kind !== 'one_off' && dailyDueTime && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(dailyDueTime)) {
+      setError('Giờ hạn báo cáo không hợp lệ.');
+      return;
+    }
+    if (estimatedDurationMinutes && (!Number.isFinite(Number(estimatedDurationMinutes)) || Number(estimatedDurationMinutes) <= 0)) {
+      setError('Thời lượng dự kiến phải là số phút lớn hơn 0.');
       return;
     }
     setBusy(true);
@@ -209,7 +221,8 @@ export function TaskFormModal({
             <input
               className="input"
               type="number"
-              min={0}
+              min={1}
+              step={1}
               value={estimatedDurationMinutes}
               onChange={(e) => setEstimatedDurationMinutes(e.target.value)}
             />
