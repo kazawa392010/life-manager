@@ -5,12 +5,10 @@
 // VITE_SUPABASE_PUBLISHABLE_KEY are set (see src/lib/dataClient/index.ts).
 // Column names here must stay in sync with supabase/migrations/0001_init.sql.
 //
-// IMPORTANT — honesty note for whoever picks this up next (human or Claude):
-// this file has NOT been exercised against a live Supabase project in this
-// environment (no project/credentials exist here). It is written carefully
-// against the schema and the supabase-js v2 API, but it has not been run.
-// Before relying on it, connect a real project and smoke-test each method —
-// see PROJECT_STATUS.md "Chưa kiểm thử".
+// Live Supabase schema is connected and the report-deadline trigger has been
+// applied and verified. The full DataClient surface is not covered by one
+// end-to-end test, so keep method-level tests and production smoke checks in
+// place when changing schema or storage behavior.
 // ===========================================================================
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
