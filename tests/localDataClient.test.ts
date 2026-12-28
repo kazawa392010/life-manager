@@ -65,7 +65,7 @@ describe('LocalDataClient.ensureAndListOccurrences', () => {
       expect(occ.reportDeadline).toBe('21:30');
       await client.updateOccurrence(occ.id, { status: 'postponed' });
       await client.updateTask(task.id, { recurrence: { kind: 'daily', dailyDueTime: '23:59' } });
-      vi.setSystemTime(new Date('2026-12-28T15:00:00.000Z')); // 22:00 local, after the saved 21:30 cutoff
+      vi.setSystemTime(new Date('2026-12-28T23:00:00.000Z')); // after 21:30 in CI's UTC timezone (and after midnight in HCM)
       await expect(client.updateOccurrence(occ.id, { status: 'completed' })).rejects.toThrow('21:30');
       await expect(client.updateOccurrence(occ.id, { status: 'skipped' })).rejects.toThrow('21:30');
     } finally {
