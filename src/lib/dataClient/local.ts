@@ -263,8 +263,13 @@ export class LocalDataClient implements DataClient {
     const existing = localTable.get<TaskOccurrence>(T_OCCURRENCES, id);
     if (!existing) throw new Error('Không tìm thấy công việc trong ngày này.');
 
+    const isForwardReschedule =
+      patch.status === 'postponed' &&
+      Boolean(patch.occurrenceDate) &&
+      patch.occurrenceDate! > existing.occurrenceDate;
     const reportStatuses = ['completed', 'skipped', 'postponed'];
     if (
+      !isForwardReschedule &&
       patch.status && reportStatuses.includes(patch.status) &&
       (existing.status === 'pending' || existing.status === 'in_progress')
     ) {
