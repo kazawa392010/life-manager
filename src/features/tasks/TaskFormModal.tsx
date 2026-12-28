@@ -73,7 +73,7 @@ export function TaskFormModal({
       setError('Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.');
       return;
     }
-    if (kind !== 'one_off' && dailyDueTime && !/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(dailyDueTime)) {
+    if (kind !== 'one_off' && dailyDueTime && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(dailyDueTime)) {
       setError('Giờ hạn báo cáo không hợp lệ.');
       return;
     }
