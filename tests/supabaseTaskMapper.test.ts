@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { taskRowToDomain } from '../src/lib/dataClient/supabase';
+import { occRowToDomain, taskRowToDomain } from '../src/lib/dataClient/supabase';
 
 function baseRow(overrides: Record<string, unknown> = {}) {
   return {
@@ -55,5 +55,32 @@ describe('taskRowToDomain compatibility', () => {
     expect(task.kind).toBe('weekly');
     expect(task.recurrence.kind).toBe('weekly');
     expect(task.recurrence.dailyDueTime).toBe('03:50');
+  });
+});
+
+
+describe('occRowToDomain report deadline snapshot', () => {
+  it('maps the immutable database cutoff to the occurrence model', () => {
+    const occurrence = occRowToDomain({
+      id: 'occ-1', task_id: 'task-1', user_id: 'user-1',
+      occurrence_date: '2026-12-27', report_deadline: '21:30:00',
+      status: 'postponed', priority: 'medium',
+      scheduled_start: null, scheduled_end: null, actual_start: null, actual_end: null,
+      note: '', evidence_required: false,
+      created_at: '2026-12-27T00:00:00.000Z', updated_at: '2026-12-27T00:00:00.000Z',
+    });
+    expect(occurrence.reportDeadline).toBe('21:30');
+  });
+
+  it('keeps a null cutoff when the task has no same-day reporting time', () => {
+    const occurrence = occRowToDomain({
+      id: 'occ-1', task_id: 'task-1', user_id: 'user-1',
+      occurrence_date: '2026-12-27', report_deadline: null,
+      status: 'pending', priority: 'medium',
+      scheduled_start: null, scheduled_end: null, actual_start: null, actual_end: null,
+      note: '', evidence_required: false,
+      created_at: '2026-12-27T00:00:00.000Z', updated_at: '2026-12-27T00:00:00.000Z',
+    });
+    expect(occurrence.reportDeadline).toBeNull();
   });
 });

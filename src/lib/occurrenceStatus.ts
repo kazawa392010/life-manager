@@ -32,10 +32,11 @@ export function effectiveStatus(
   dailyDueTime?: string,
   nowHHMM?: string,
 ): TaskOccurrenceStatus {
-  if (
-    (occ.status === 'pending' || occ.status === 'in_progress') &&
-    isReportDeadlineClosed(occ.occurrenceDate, todayISO, dailyDueTime, nowHHMM)
-  ) return 'overdue';
+  const openForReporting = ['pending', 'in_progress', 'postponed'].includes(occ.status);
+  const reportDeadline = occ.reportDeadline !== undefined ? occ.reportDeadline ?? undefined : dailyDueTime;
+  if (openForReporting && isReportDeadlineClosed(occ.occurrenceDate, todayISO, reportDeadline, nowHHMM)) {
+    return 'overdue';
+  }
   return occ.status;
 }
 

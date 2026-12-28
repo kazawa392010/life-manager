@@ -25,7 +25,7 @@ export function CheckinModal({ onClose, onSaved }: { onClose: () => void; onSave
     (o) => effectiveStatus(o, today, o.task.recurrence.dailyDueTime, nowHHMM) === 'overdue',
   );
   const unconfirmed = todaysOccs.filter(
-    (o) => (o.status === 'pending' || o.status === 'in_progress') &&
+    (o) => (o.status === 'pending' || o.status === 'in_progress' || o.status === 'postponed') &&
       effectiveStatus(o, today, o.task.recurrence.dailyDueTime, nowHHMM) !== 'overdue',
   );
 

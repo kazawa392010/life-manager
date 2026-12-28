@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LocalDataClient } from '../src/lib/dataClient/local';
 import { addDaysISO, todayISODate } from '../src/lib/dates';
 
@@ -41,6 +41,36 @@ describe('LocalDataClient.ensureAndListOccurrences', () => {
     expect(new Set(second.map((o) => o.id)).size).toBe(5);
     // Same occurrence IDs both times — nothing was regenerated.
     expect(new Set(first.map((o) => o.id))).toEqual(new Set(second.map((o) => o.id)));
+  });
+
+  it('keeps a saved reporting cutoff after the template is edited and after postponement', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-28T12:00:00.000Z')); // 19:00 in Asia/Ho_Chi_Minh
+    try {
+      const client = new LocalDataClient();
+      const user = await client.signInOrCreateLocalProfile('Deadline Test');
+      const task = await client.createTask({
+        userId: user.id,
+        title: 'Công việc có hạn báo cáo',
+        description: '',
+        category: '',
+        priority: 'medium',
+        kind: 'daily',
+        recurrence: { kind: 'daily', dailyDueTime: '21:30' },
+        notification: { enabled: false },
+        requiresEvidence: false,
+        isArchived: false,
+      });
+      const occ = (await client.ensureAndListOccurrences(user.id, '2026-12-28', '2026-12-28'))[0];
+      expect(occ.reportDeadline).toBe('21:30');
+      await client.updateOccurrence(occ.id, { status: 'postponed' });
+      await client.updateTask(task.id, { recurrence: { kind: 'daily', dailyDueTime: '23:59' } });
+      vi.setSystemTime(new Date('2026-12-28T15:00:00.000Z')); // 22:00 local, after the saved 21:30 cutoff
+      await expect(client.updateOccurrence(occ.id, { status: 'completed' })).rejects.toThrow('21:30');
+      await expect(client.updateOccurrence(occ.id, { status: 'skipped' })).rejects.toThrow('21:30');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('completing one occurrence of a recurring task never changes another day\'s history', async () => {

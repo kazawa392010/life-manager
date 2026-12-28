@@ -59,14 +59,17 @@ export function CompletionModal({
   async function finalize(status: 'completed' | 'skipped' | 'postponed') {
     if (!user) return;
     const timezone = preferences?.timezone ?? DEFAULT_TIMEZONE;
+    const reportDeadline = occurrence.reportDeadline !== undefined
+      ? occurrence.reportDeadline ?? undefined
+      : occurrence.task.recurrence.dailyDueTime;
     const now = new Date();
     if (isReportDeadlineClosed(
       occurrence.occurrenceDate,
       todayISODate(timezone),
-      occurrence.task.recurrence.dailyDueTime,
+      reportDeadline,
       timeHHMMInTimezone(now, timezone),
     )) {
-      setError(reportDeadlineMessage(occurrence.task.recurrence.dailyDueTime));
+      setError(reportDeadlineMessage(reportDeadline));
       return;
     }
     if (status === 'completed' && evidenceRequired && !file) {

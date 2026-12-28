@@ -48,8 +48,26 @@ describe('report deadline', () => {
     )).toBe('overdue');
   });
 
+  it('marks a rescheduled postponed occurrence overdue after its new date cutoff', () => {
+    expect(effectiveStatus(
+      occurrence({ status: 'postponed', occurrenceDate: '2026-12-27', reportDeadline: '21:30' }),
+      '2026-12-27', '23:00', '21:30',
+    )).toBe('overdue');
+    expect(effectiveStatus(
+      occurrence({ status: 'postponed', occurrenceDate: '2026-12-27', reportDeadline: '21:30' }),
+      '2026-12-27', '23:00', '21:29',
+    )).toBe('postponed');
+  });
+
+  it('uses the saved occurrence cutoff instead of a later template change', () => {
+    expect(effectiveStatus(
+      occurrence({ reportDeadline: '21:30' }),
+      '2026-12-27', '23:59', '21:30',
+    )).toBe('overdue');
+  });
+
   it('does not mark completed or skipped work overdue', () => {
-    expect(effectiveStatus(occurrence({ status: 'completed' }), '2026-12-27', '21:30', '22:00')).toBe('completed');
-    expect(effectiveStatus(occurrence({ status: 'skipped' }), '2026-12-27', '21:30', '22:00')).toBe('skipped');
+    expect(effectiveStatus({ ...occurrence({ status: 'completed' }), reportDeadline: '21:30' }, '2026-12-27', '21:30', '22:00')).toBe('completed');
+    expect(effectiveStatus({ ...occurrence({ status: 'skipped' }), reportDeadline: '21:30' }, '2026-12-27', '21:30', '22:00')).toBe('skipped');
   });
 });
