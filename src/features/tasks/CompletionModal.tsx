@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Camera, Image as ImageIcon, Loader2 } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
 import { useApp } from '../../context/AppContext';
-import { nowISO } from '../../lib/dates';
+import { DEFAULT_TIMEZONE, nowISO, timeHHMMInTimezone, todayISODate } from '../../lib/dates';
+import { isReportDeadlineClosed, reportDeadlineMessage } from '../../lib/occurrenceStatus';
 import { compressImageFile } from '../../lib/imageCompression';
 import type { OccurrenceWithTask } from './useTaskBoard';
 
@@ -15,7 +16,7 @@ export function CompletionModal({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const { dataClient, user } = useApp();
+  const { dataClient, user, preferences } = useApp();
   const [note, setNote] = useState(occurrence.note ?? '');
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -57,6 +58,17 @@ export function CompletionModal({
 
   async function finalize(status: 'completed' | 'skipped' | 'postponed') {
     if (!user) return;
+    const timezone = preferences?.timezone ?? DEFAULT_TIMEZONE;
+    const now = new Date();
+    if (isReportDeadlineClosed(
+      occurrence.occurrenceDate,
+      todayISODate(timezone),
+      occurrence.task.recurrence.dailyDueTime,
+      timeHHMMInTimezone(now, timezone),
+    )) {
+      setError(reportDeadlineMessage(occurrence.task.recurrence.dailyDueTime));
+      return;
+    }
     if (status === 'completed' && evidenceRequired && !file) {
       setError('Công việc này yêu cầu ảnh minh chứng trước khi xác nhận hoàn thành.');
       return;
