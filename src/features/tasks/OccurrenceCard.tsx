@@ -28,6 +28,9 @@ export function OccurrenceCard({
   const timezone = preferences?.timezone ?? DEFAULT_TIMEZONE;
   const today = todayISODate(timezone);
   const status = effectiveStatus(occurrence, today, occurrence.task.recurrence.dailyDueTime, timeHHMMInTimezone(new Date(), timezone));
+  const reportDeadline = occurrence.reportDeadline !== undefined
+    ? occurrence.reportDeadline
+    : occurrence.task.recurrence.dailyDueTime;
   const isDone = status === 'completed' || status === 'skipped' || status === 'overdue';
 
   return (
@@ -81,9 +84,9 @@ export function OccurrenceCard({
               {occurrence.task.endTime ? `–${occurrence.task.endTime}` : ''}
             </span>
           )}
-          {occurrence.task.recurrence.dailyDueTime && (
+          {reportDeadline && (
             <span className="inline-flex items-center gap-1 text-warning">
-              <Clock className="h-3 w-3" /> Hạn báo cáo {occurrence.task.recurrence.dailyDueTime}
+              <Clock className="h-3 w-3" /> Hạn báo cáo {reportDeadline}
             </span>
           )}
           {occurrence.evidenceRequired && (

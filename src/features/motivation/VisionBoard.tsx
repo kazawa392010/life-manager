@@ -33,8 +33,11 @@ export function VisionBoard({
       for (const image of images) next[image.id] = previous[image.id] ?? image.caption;
       return next;
     });
-    setImagePositions(Object.fromEntries(
-      images.map((image) => [image.id, { x: image.positionX ?? 50, y: image.positionY ?? 50 }]),
+    setImagePositions((previous) => Object.fromEntries(
+      images.map((image) => [
+        image.id,
+        previous[image.id] ?? { x: image.positionX ?? 50, y: image.positionY ?? 50 },
+      ]),
     ));
     setFitModes((previous) => {
       const next: Record<string, 'contain' | 'cover'> = {};
