@@ -220,7 +220,10 @@ describe('notify-scheduled handler — recurrence generation', () => {
     // Include every weekday so the fixture is deterministic across UTC/local midnight boundaries.
     const weekdays = [0, 1, 2, 3, 4, 5, 6];
     dbMock = makeDb({
-      user_preferences: [prefRow({ notification_prefs: { masterEnabled: false, quietHoursStart: null, quietHoursEnd: null, categories: {} } })],
+      user_preferences: [{
+        data: [prefRow({ notification_prefs: { masterEnabled: false, quietHoursStart: null, quietHoursEnd: null, categories: {} } })],
+        error: null,
+      }],
       tasks: [{
         data: [{
           ...TASK_ROW,
