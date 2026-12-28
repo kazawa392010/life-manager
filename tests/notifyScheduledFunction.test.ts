@@ -217,14 +217,15 @@ describe('notify-scheduled handler — one user, nothing due', () => {
 
 describe('notify-scheduled handler — recurrence generation', () => {
   it('creates missing weekly occurrences from the shared recurrence engine while the app is closed', async () => {
-    const weekday = new Date(`${TODAY}T12:00:00.000Z`).getUTCDay();
+    // Include every weekday so the fixture is deterministic across UTC/local midnight boundaries.
+    const weekdays = [0, 1, 2, 3, 4, 5, 6];
     dbMock = makeDb({
       user_preferences: [prefRow({ notification_prefs: { masterEnabled: false, quietHoursStart: null, quietHoursEnd: null, categories: {} } })],
       tasks: [{
         data: [{
           ...TASK_ROW,
           kind: 'weekly',
-          recurrence: { kind: 'weekly', daysOfWeek: [weekday] },
+          recurrence: { kind: 'weekly', daysOfWeek: weekdays },
           created_at: '2026-01-01T00:00:00.000Z',
         }],
         error: null,
@@ -240,6 +241,8 @@ describe('notify-scheduled handler — recurrence generation', () => {
 
     const res = await handler();
     expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.errors).toEqual([]);
     const occurrenceChains = dbMock.chainsByTable['task_occurrences'];
     expect(occurrenceChains).toHaveLength(3);
     const inserted = occurrenceChains[2].upsert as ReturnType<typeof vi.fn>;
