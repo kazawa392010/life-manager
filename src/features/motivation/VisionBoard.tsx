@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Plus, Trash2, Upload } from 'lucide-react';
+import { ArrowDown, ArrowUp, Plus, Trash2, Upload } from 'lucide-react';
 import type { MotivationImage } from '../../types';
-
-type DragState = { id: string; x: number; y: number };
 
 export function VisionBoard({
   images,
@@ -18,10 +16,13 @@ export function VisionBoard({
   onDelete: (id: string) => Promise<void> | void;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const boardRef = useRef<HTMLDivElement>(null);
-  const [drag, setDrag] = useState<DragState | null>(null);
   const [captions, setCaptions] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
+  const [movingImageId, setMovingImageId] = useState<string | null>(null);
+
+  const orderedImages = [...images].sort(
+    (a, b) => a.zIndex - b.zIndex || a.createdAt.localeCompare(b.createdAt),
+  );
 
   useEffect(() => {
     setCaptions((previous) => {
@@ -31,15 +32,6 @@ export function VisionBoard({
     });
   }, [images]);
 
-  async function persistUpdate(id: string, patch: Partial<MotivationImage>) {
-    try {
-      await onUpdate(id, patch);
-      setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    }
-  }
-
   async function handleFile(file: File | null) {
     if (!file) return;
     try {
@@ -48,56 +40,39 @@ export function VisionBoard({
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
-      // Permit selecting the same file again after a failed or successful upload.
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
   }
 
-  function handlePointerDown(id: string, e: React.PointerEvent<HTMLDivElement>) {
-    // Buttons and caption inputs inside a card should not start a drag.
-    if ((e.target as HTMLElement).closest('button, input')) return;
-    const image = images.find((item) => item.id === id);
-    if (!image) return;
-    e.preventDefault();
-    setDrag({ id, x: image.positionX, y: image.positionY });
+  async function moveImage(id: string, direction: -1 | 1) {
+    if (movingImageId) return;
+    const index = orderedImages.findIndex((image) => image.id === id);
+    const targetIndex = index + direction;
+    if (index < 0 || targetIndex < 0 || targetIndex >= orderedImages.length) return;
+
+    const current = orderedImages[index];
+    const target = orderedImages[targetIndex];
+    setMovingImageId(id);
     try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // Pointer capture is not available in every embedded browser.
-    }
-  }
-
-  function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
-    if (!drag || !boardRef.current) return;
-    const rect = boardRef.current.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    if (!Number.isFinite(e.clientX) || !Number.isFinite(e.clientY)) return;
-    const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
-    const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
-    setDrag((current) => (current ? { ...current, x, y } : null));
-  }
-
-  function handlePointerUp() {
-    if (!drag) return;
-    const finalPosition = drag;
-    setDrag(null);
-    const original = images.find((item) => item.id === finalPosition.id);
-    if (
-      original &&
-      (original.positionX !== finalPosition.x || original.positionY !== finalPosition.y)
-    ) {
-      // Persist once at the end of the gesture, not on every pointer move.
-      void persistUpdate(finalPosition.id, {
-        positionX: finalPosition.x,
-        positionY: finalPosition.y,
-      });
+      await onUpdate(current.id, { zIndex: targetIndex + 1 });
+      await onUpdate(target.id, { zIndex: index + 1 });
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setMovingImageId(null);
     }
   }
 
   function saveCaption(id: string) {
     const image = images.find((item) => item.id === id);
     const caption = captions[id] ?? image?.caption ?? '';
-    if (image && caption !== image.caption) void persistUpdate(id, { caption });
+    if (image && caption !== image.caption) {
+      void Promise.resolve(onUpdate(id, { caption })).then(
+        () => setError(null),
+        (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
+      );
+    }
   }
 
   async function deleteImage(id: string) {
@@ -110,10 +85,13 @@ export function VisionBoard({
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h2 className="section-label text-muted">Vision Board</h2>
-        <button className="btn-secondary" onClick={() => fileInputRef.current?.click()}>
+    <section className="min-w-0 space-y-4" aria-labelledby="vision-board-heading">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 id="vision-board-heading" className="section-label text-muted">Bảng hình ảnh động lực</h2>
+          <p className="mt-1 text-xs text-muted">Ảnh hiển thị lớn, tự căn theo màn hình. Có thể đổi thứ tự bằng mũi tên.</p>
+        </div>
+        <button className="btn-primary shrink-0" type="button" onClick={() => fileInputRef.current?.click()}>
           <Upload className="h-4 w-4" /> Thêm ảnh
         </button>
         <input
@@ -124,68 +102,87 @@ export function VisionBoard({
           onChange={(e) => void handleFile(e.target.files?.[0] ?? null)}
         />
       </div>
-      {error && <p className="text-sm text-danger">{error}</p>}
 
-      <div
-        ref={boardRef}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
-        className="card relative h-[420px] w-full overflow-hidden bg-gradient-to-br from-surface to-surface2 touch-none"
-      >
-        {images.length === 0 && (
-          <div className="flex h-full flex-col items-center justify-center gap-2 text-sm text-muted">
-            <Plus className="h-6 w-6" />
-            Chưa có ảnh động lực nào. Thêm ảnh để xây dựng bảng tầm nhìn của bạn.
-          </div>
-        )}
-        {images.map((image) => {
-          const isDragging = drag?.id === image.id;
-          return (
-            <div
-              key={image.id}
-              onPointerDown={(e) => handlePointerDown(image.id, e)}
-              className="group absolute flex cursor-grab flex-col items-center active:cursor-grabbing"
-              style={{
-                left: `${isDragging ? drag.x : image.positionX}%`,
-                top: `${isDragging ? drag.y : image.positionY}%`,
-                width: image.width,
-                zIndex: image.zIndex,
-                transform: 'translate(-50%, -50%)',
-              }}
-            >
-              <div className="relative overflow-hidden rounded-xl border-2 border-surface shadow-lg">
-                {imageUrls[image.id] ? (
-                  <img src={imageUrls[image.id]} alt={image.caption || 'Ảnh động lực'} className="h-40 w-full object-cover" draggable={false} />
-                ) : (
-                  <div className="h-40 w-full bg-surface2" />
-                )}
-                <button
-                  type="button"
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={() => void deleteImage(image.id)}
-                  className="absolute right-1 top-1 rounded-full bg-black/50 p-1 text-white opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100"
-                  aria-label="Xóa ảnh"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+
+      {orderedImages.length === 0 ? (
+        <div className="card flex min-h-64 flex-col items-center justify-center gap-3 p-6 text-center">
+          <span className="rounded-2xl bg-surface2 p-4 text-muted"><Plus className="h-7 w-7" /></span>
+          <p className="font-medium">Chưa có ảnh động lực</p>
+          <p className="max-w-sm text-sm text-muted">Thêm ảnh về mục tiêu, ước mơ hoặc những điều bạn muốn hướng tới.</p>
+          <button className="btn-secondary" type="button" onClick={() => fileInputRef.current?.click()}>Chọn ảnh đầu tiên</button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {orderedImages.map((image, index) => (
+            <article key={image.id} className="card min-w-0 overflow-hidden p-3 sm:p-4">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-muted">Ảnh {index + 1}</span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    className="btn-ghost !p-2"
+                    aria-label="Đưa ảnh lên trước"
+                    title="Đưa ảnh lên trước"
+                    disabled={index === 0 || movingImageId !== null}
+                    onClick={() => void moveImage(image.id, -1)}
+                  >
+                    <ArrowUp className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-ghost !p-2"
+                    aria-label="Đưa ảnh xuống sau"
+                    title="Đưa ảnh xuống sau"
+                    disabled={index === orderedImages.length - 1 || movingImageId !== null}
+                    onClick={() => void moveImage(image.id, 1)}
+                  >
+                    <ArrowDown className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-ghost !p-2 text-danger"
+                    aria-label="Xóa ảnh"
+                    title="Xóa ảnh"
+                    onClick={() => void deleteImage(image.id)}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
+
+              <div className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-xl bg-surface2">
+                {imageUrls[image.id] ? (
+                  <img
+                    src={imageUrls[image.id]}
+                    alt={image.caption || 'Ảnh động lực'}
+                    className="h-full w-full object-contain"
+                    loading="lazy"
+                    draggable={false}
+                  />
+                ) : (
+                  <span className="text-sm text-muted">Đang tải ảnh...</span>
+                )}
+              </div>
+
+              <label className="mt-3 block text-xs font-medium text-muted" htmlFor={`motivation-caption-${image.id}`}>
+                Chú thích
+              </label>
               <input
-                className="mt-1 w-full rounded bg-surface/80 px-1.5 py-0.5 text-center text-xs"
+                id={`motivation-caption-${image.id}`}
+                className="input mt-1"
                 value={captions[image.id] ?? image.caption}
-                placeholder="Chú thích..."
-                onPointerDown={(e) => e.stopPropagation()}
+                placeholder="Ví dụ: Mục tiêu mình đang hướng tới..."
                 onChange={(e) => setCaptions((previous) => ({ ...previous, [image.id]: e.target.value }))}
                 onBlur={() => saveCaption(image.id)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') e.currentTarget.blur();
                 }}
               />
-            </div>
-          );
-        })}
-      </div>
-      <p className="text-xs text-muted">Mẹo: kéo thả ảnh để sắp xếp lại vị trí trên bảng.</p>
-    </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
