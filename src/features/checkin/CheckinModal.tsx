@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Modal } from '../../components/ui/Modal';
 import { useApp } from '../../context/AppContext';
 import { useTaskBoard } from '../tasks/useTaskBoard';
-import { todayISODate } from '../../lib/dates';
+import { DEFAULT_TIMEZONE, timeHHMMInTimezone, todayISODate } from '../../lib/dates';
+import { effectiveStatus } from '../../lib/occurrenceStatus';
 import { buildCheckinSummary } from './useCheckin';
 import type { CheckinTaskDecision } from '../../types';
 
@@ -16,9 +17,17 @@ const DECISION_LABEL: Record<CheckinTaskDecision, string> = {
 export function CheckinModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const { dataClient, user, preferences } = useApp();
   const { occurrencesWithTask, updateOccurrence } = useTaskBoard();
-  const today = todayISODate(preferences?.timezone);
+  const timezone = preferences?.timezone ?? DEFAULT_TIMEZONE;
+  const today = todayISODate(timezone);
+  const nowHHMM = timeHHMMInTimezone(new Date(), timezone);
   const todaysOccs = occurrencesWithTask.filter((o) => o.occurrenceDate === today);
-  const unconfirmed = todaysOccs.filter((o) => o.status === 'pending' || o.status === 'in_progress');
+  const closedReports = todaysOccs.filter(
+    (o) => effectiveStatus(o, today, o.task.recurrence.dailyDueTime, nowHHMM) === 'overdue',
+  );
+  const unconfirmed = todaysOccs.filter(
+    (o) => (o.status === 'pending' || o.status === 'in_progress') &&
+      effectiveStatus(o, today, o.task.recurrence.dailyDueTime, nowHHMM) !== 'overdue',
+  );
 
   const [decisions, setDecisions] = useState<Record<string, CheckinTaskDecision>>({});
   const [noTaskCompleted, setNoTaskCompleted] = useState(false);
@@ -79,6 +88,16 @@ export function CheckinModal({ onClose, onSaved }: { onClose: () => void; onSave
           />
           Hôm nay tôi chưa hoàn thành được công việc nào.
         </label>
+
+        {closedReports.length > 0 && (
+          <div className="rounded-xl border border-danger/30 bg-danger/5 p-3">
+            <p className="text-sm font-semibold text-danger">Đã đóng hạn báo cáo ({closedReports.length})</p>
+            <p className="mt-1 text-xs text-muted">Các công việc này không còn nhận lựa chọn báo cáo muộn:</p>
+            <ul className="mt-2 space-y-1 text-sm text-muted">
+              {closedReports.map((o) => <li key={o.id}>• {o.task.title}</li>)}
+            </ul>
+          </div>
+        )}
 
         {unconfirmed.length > 0 && (
           <div>
