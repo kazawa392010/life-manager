@@ -49,28 +49,36 @@ export function useAssistant() {
           case 'update_task': {
             const taskId = String(action.payload.taskId ?? '');
             if (!taskId) throw new Error('Thiếu taskId trong đề xuất.');
-            await taskBoard.updateTask(taskId, buildTaskPatchFromPayload(action.payload));
-            message = 'Đã cập nhật công việc.';
+            const patch = buildTaskPatchFromPayload(action.payload);
+            if (Object.keys(patch).length === 0) throw new Error('Đề xuất không chứa thay đổi nào cho công việc.');
+            const updated = await taskBoard.updateTask(taskId, patch);
+            if (updated.id !== taskId) throw new Error('Không xác minh được bản ghi công việc sau khi cập nhật.');
+            message = `Đã cập nhật công việc "${updated.title}".`;
             break;
           }
           case 'reschedule_task': {
             const occurrenceId = String(action.payload.occurrenceId ?? '');
             const newDate = String(action.payload.newDate ?? '');
             if (!occurrenceId || !newDate) throw new Error('Thiếu occurrenceId hoặc newDate trong đề xuất.');
-            await taskBoard.rescheduleOccurrence(occurrenceId, newDate);
-            message = 'Đã dời lịch công việc.';
+            const updated = await taskBoard.rescheduleOccurrence(occurrenceId, newDate);
+            if (updated.id !== occurrenceId) throw new Error('Không xác minh được lượt công việc sau khi dời lịch.');
+            message = `Đã dời "${updated.occurrenceDate}" thành ngày thực hiện mới.`;
             break;
           }
           case 'create_goal': {
-            await goalsState.createGoal(buildGoalCreateInput(action.payload, user.id));
-            message = 'Đã tạo mục tiêu.';
+            const created = await goalsState.createGoal(buildGoalCreateInput(action.payload, user.id));
+            if (!created.id) throw new Error('Database không trả về ID của mục tiêu vừa tạo.');
+            message = `Đã lưu mục tiêu "${created.title}".`;
             break;
           }
           case 'update_goal': {
             const goalId = String(action.payload.goalId ?? '');
             if (!goalId) throw new Error('Thiếu goalId trong đề xuất.');
-            await goalsState.updateGoal(goalId, buildGoalPatchFromPayload(action.payload));
-            message = 'Đã cập nhật mục tiêu.';
+            const patch = buildGoalPatchFromPayload(action.payload);
+            if (Object.keys(patch).length === 0) throw new Error('Đề xuất không chứa thay đổi nào cho mục tiêu.');
+            const updated = await goalsState.updateGoal(goalId, patch);
+            if (updated.id !== goalId) throw new Error('Không xác minh được bản ghi mục tiêu sau khi cập nhật.');
+            message = `Đã cập nhật mục tiêu "${updated.title}".`;
             break;
           }
           case 'create_milestone': {
@@ -78,8 +86,9 @@ export function useAssistant() {
             const title = String(action.payload.title ?? '');
             if (!goalId || !title) throw new Error('Thiếu goalId hoặc title trong đề xuất.');
             const targetDate = typeof action.payload.targetDate === 'string' ? action.payload.targetDate : null;
-            await goalsState.addMilestone(goalId, title, targetDate);
-            message = 'Đã thêm cột mốc cho mục tiêu.';
+            const created = await goalsState.addMilestone(goalId, title, targetDate);
+            if (!created.id) throw new Error('Database không trả về ID của cột mốc vừa tạo.');
+            message = `Đã thêm cột mốc "${created.title}".`;
             break;
           }
           case 'create_schedule': {

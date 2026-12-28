@@ -46,6 +46,31 @@ describe('VisionBoard', () => {
     expect(onUpdate).toHaveBeenNthCalledWith(2, 'image-1', { zIndex: 2 });
   });
 
+  it('lets the user move the image focal point and save its position', async () => {
+    const onUpdate = vi.fn().mockResolvedValue(undefined);
+    render(
+      <VisionBoard images={[image('image-1', 1, 'Mục tiêu')]} imageUrls={{ 'image-1': '/image.jpg' }}
+        onAdd={vi.fn()} onUpdate={onUpdate} onDelete={vi.fn()} />,
+    );
+
+    fireEvent.change(screen.getByLabelText('Căn ngang ảnh 1'), { target: { value: '72' } });
+    fireEvent.change(screen.getByLabelText('Căn dọc ảnh 1'), { target: { value: '35' } });
+    expect((screen.getByAltText('Mục tiêu') as HTMLImageElement).style.objectPosition).toBe('72% 35%');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu căn chỉnh ảnh 1' }));
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledWith('image-1', { positionX: 72, positionY: 35 }));
+  });
+
+  it('allows filling the image frame when the user prefers a cropped view', () => {
+    render(
+      <VisionBoard images={[image('image-1', 1, 'Mục tiêu')]} imageUrls={{ 'image-1': '/image.jpg' }}
+        onAdd={vi.fn()} onUpdate={vi.fn()} onDelete={vi.fn()} />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lấp khung' }));
+    expect(screen.getByAltText('Mục tiêu').className).toContain('object-cover');
+  });
+
   it('saves a caption only when the input loses focus', async () => {
     const onUpdate = vi.fn().mockResolvedValue(undefined);
     render(

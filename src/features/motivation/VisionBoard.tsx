@@ -17,6 +17,9 @@ export function VisionBoard({
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [captions, setCaptions] = useState<Record<string, string>>({});
+  const [imagePositions, setImagePositions] = useState<Record<string, { x: number; y: number }>>({});
+  const [fitModes, setFitModes] = useState<Record<string, 'contain' | 'cover'>>({});
+  const [savingPositionId, setSavingPositionId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [movingImageId, setMovingImageId] = useState<string | null>(null);
 
@@ -28,6 +31,14 @@ export function VisionBoard({
     setCaptions((previous) => {
       const next: Record<string, string> = {};
       for (const image of images) next[image.id] = previous[image.id] ?? image.caption;
+      return next;
+    });
+    setImagePositions(Object.fromEntries(
+      images.map((image) => [image.id, { x: image.positionX ?? 50, y: image.positionY ?? 50 }]),
+    ));
+    setFitModes((previous) => {
+      const next: Record<string, 'contain' | 'cover'> = {};
+      for (const image of images) next[image.id] = previous[image.id] ?? 'contain';
       return next;
     });
   }, [images]);
@@ -75,6 +86,30 @@ export function VisionBoard({
     }
   }
 
+  function changeImagePosition(id: string, axis: 'x' | 'y', value: number) {
+    setImagePositions((previous) => ({
+      ...previous,
+      [id]: { ...(previous[id] ?? { x: 50, y: 50 }), [axis]: value },
+    }));
+  }
+
+  async function saveImagePosition(id: string) {
+    const image = images.find((item) => item.id === id);
+    const position = imagePositions[id];
+    if (!image || !position || savingPositionId) return;
+    if (position.x === image.positionX && position.y === image.positionY) return;
+
+    setSavingPositionId(id);
+    try {
+      await onUpdate(id, { positionX: position.x, positionY: position.y });
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSavingPositionId(null);
+    }
+  }
+
   async function deleteImage(id: string) {
     try {
       await onDelete(id);
@@ -89,7 +124,7 @@ export function VisionBoard({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 id="vision-board-heading" className="section-label text-muted">Bảng hình ảnh động lực</h2>
-          <p className="mt-1 text-xs text-muted">Ảnh hiển thị lớn, tự căn theo màn hình. Có thể đổi thứ tự bằng mũi tên.</p>
+          <p className="mt-1 text-xs text-muted">Ảnh hiển thị lớn, đổi thứ tự và căn điểm nhìn ngay trong từng khung.</p>
         </div>
         <button className="btn-primary shrink-0" type="button" onClick={() => fileInputRef.current?.click()}>
           <Upload className="h-4 w-4" /> Thêm ảnh
@@ -156,7 +191,8 @@ export function VisionBoard({
                   <img
                     src={imageUrls[image.id]}
                     alt={image.caption || 'Ảnh động lực'}
-                    className="h-full w-full object-contain"
+                    className={`h-full w-full ${fitModes[image.id] === 'cover' ? 'object-cover' : 'object-contain'}`}
+                    style={{ objectPosition: `${(imagePositions[image.id] ?? { x: image.positionX, y: image.positionY }).x}% ${(imagePositions[image.id] ?? { x: image.positionX, y: image.positionY }).y}%` }}
                     loading="lazy"
                     draggable={false}
                   />
@@ -164,6 +200,66 @@ export function VisionBoard({
                   <span className="text-sm text-muted">Đang tải ảnh...</span>
                 )}
               </div>
+
+              <div className="mt-3 flex flex-wrap items-center gap-2" aria-label={`Chế độ hiển thị ảnh ${index + 1}`}>
+                <span className="mr-1 text-xs font-medium text-muted">Khung ảnh:</span>
+                <button
+                  type="button"
+                  aria-pressed={(fitModes[image.id] ?? 'contain') === 'contain'}
+                  className={`rounded-lg px-2.5 py-1.5 text-xs font-medium ${(fitModes[image.id] ?? 'contain') === 'contain' ? 'bg-accent text-white' : 'bg-surface2 text-muted'}`}
+                  onClick={() => setFitModes((previous) => ({ ...previous, [image.id]: 'contain' }))}
+                >
+                  Hiện đầy đủ
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={fitModes[image.id] === 'cover'}
+                  className={`rounded-lg px-2.5 py-1.5 text-xs font-medium ${fitModes[image.id] === 'cover' ? 'bg-accent text-white' : 'bg-surface2 text-muted'}`}
+                  onClick={() => setFitModes((previous) => ({ ...previous, [image.id]: 'cover' }))}
+                >
+                  Lấp khung
+                </button>
+              </div>
+
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="block text-xs font-medium text-muted">
+                  Căn ngang · {(imagePositions[image.id] ?? { x: image.positionX, y: image.positionY }).x}%
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={1}
+                    aria-label={`Căn ngang ảnh ${index + 1}`}
+                    className="mt-2 w-full"
+                    value={(imagePositions[image.id] ?? { x: image.positionX, y: image.positionY }).x}
+                    onChange={(e) => changeImagePosition(image.id, 'x', Number(e.target.value))}
+                  />
+                </label>
+                <label className="block text-xs font-medium text-muted">
+                  Căn dọc · {(imagePositions[image.id] ?? { x: image.positionX, y: image.positionY }).y}%
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={1}
+                    aria-label={`Căn dọc ảnh ${index + 1}`}
+                    className="mt-2 w-full"
+                    value={(imagePositions[image.id] ?? { x: image.positionX, y: image.positionY }).y}
+                    onChange={(e) => changeImagePosition(image.id, 'y', Number(e.target.value))}
+                  />
+                </label>
+              </div>
+              {imagePositions[image.id] &&
+                (imagePositions[image.id].x !== image.positionX || imagePositions[image.id].y !== image.positionY) && (
+                  <button
+                    type="button"
+                    className="btn-secondary mt-2 w-full"
+                    disabled={savingPositionId !== null}
+                    onClick={() => void saveImagePosition(image.id)}
+                  >
+                    {savingPositionId === image.id ? 'Đang lưu căn chỉnh...' : `Lưu căn chỉnh ảnh ${index + 1}`}
+                  </button>
+                )}
 
               <label className="mt-3 block text-xs font-medium text-muted" htmlFor={`motivation-caption-${image.id}`}>
                 Chú thích
