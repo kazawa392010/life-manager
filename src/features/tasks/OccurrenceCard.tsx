@@ -28,7 +28,7 @@ export function OccurrenceCard({
   const timezone = preferences?.timezone ?? DEFAULT_TIMEZONE;
   const today = todayISODate(timezone);
   const status = effectiveStatus(occurrence, today, occurrence.task.recurrence.dailyDueTime, timeHHMMInTimezone(new Date(), timezone));
-  const isDone = status === 'completed' || status === 'skipped';
+  const isDone = status === 'completed' || status === 'skipped' || status === 'overdue';
 
   return (
     <div className="card flex items-start gap-3.5 p-4 transition-shadow hover:shadow-card-lg">
@@ -40,7 +40,8 @@ export function OccurrenceCard({
             ? 'border-success bg-success text-white shadow-[0_0_0_4px_rgb(var(--color-success)/0.15)]'
             : 'border-border hover:border-accent hover:shadow-[0_0_0_4px_rgb(var(--color-accent)/0.15)]'
         }`}
-        aria-label="Đánh dấu hoàn thành"
+        aria-label={status === 'overdue' ? 'Đã hết hạn báo cáo' : 'Đánh dấu hoàn thành'}
+        title={status === 'overdue' ? 'Đã hết hạn báo cáo' : 'Đánh dấu hoàn thành'}
       >
         {status === 'completed' && <Check className="h-4 w-4" />}
       </button>
