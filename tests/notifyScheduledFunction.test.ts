@@ -79,7 +79,7 @@ function makeDb(queues: Record<string, unknown[]>) {
       const queue = queues[table];
       const obj =
         !queue || queue.length === 0
-          ? table === 'scheduler_state'
+          ? table === 'scheduler_state' || table === 'task_occurrences'
             ? chain({ data: null, error: null })
             : (() => {
                 throw new Error(`test setup error: no queued response left for table "${table}"`);
@@ -212,6 +212,47 @@ describe('notify-scheduled handler — one user, nothing due', () => {
     expect(body.notificationsCreated).toBe(0);
     expect(body.pushSent).toBe(0);
     expect(webpushSendMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('notify-scheduled handler — recurrence generation', () => {
+  it('creates missing weekly occurrences from the shared recurrence engine while the app is closed', async () => {
+    const weekday = new Date(`${TODAY}T12:00:00.000Z`).getUTCDay();
+    dbMock = makeDb({
+      user_preferences: [prefRow({ notification_prefs: { masterEnabled: false, quietHoursStart: null, quietHoursEnd: null, categories: {} } })],
+      tasks: [{
+        data: [{
+          ...TASK_ROW,
+          kind: 'weekly',
+          recurrence: { kind: 'weekly', daysOfWeek: [weekday] },
+          created_at: '2026-01-01T00:00:00.000Z',
+        }],
+        error: null,
+      }],
+      task_occurrences: [
+        { data: [], error: null },
+        { data: [], error: null },
+        { data: [], error: null },
+      ],
+      goals: [{ data: [], error: null }],
+      wake_up_logs: [{ data: null, error: null }],
+    });
+
+    const res = await handler();
+    expect(res.status).toBe(200);
+    const occurrenceChains = dbMock.chainsByTable['task_occurrences'];
+    expect(occurrenceChains).toHaveLength(3);
+    const inserted = occurrenceChains[2].upsert as ReturnType<typeof vi.fn>;
+    expect(inserted).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({
+          occurrence_date: TODAY,
+          source_occurrence_date: TODAY,
+          status: 'pending',
+        }),
+      ]),
+      { onConflict: 'task_id,source_occurrence_date', ignoreDuplicates: true },
+    );
   });
 });
 

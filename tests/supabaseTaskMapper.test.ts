@@ -63,12 +63,13 @@ describe('occRowToDomain report deadline snapshot', () => {
   it('maps the immutable database cutoff to the occurrence model', () => {
     const occurrence = occRowToDomain({
       id: 'occ-1', task_id: 'task-1', user_id: 'user-1',
-      occurrence_date: '2026-12-27', report_deadline: '21:30:00',
+      occurrence_date: '2026-12-28', source_occurrence_date: '2026-12-27', report_deadline: '21:30:00',
       status: 'postponed', priority: 'medium',
       scheduled_start: null, scheduled_end: null, actual_start: null, actual_end: null,
       note: '', evidence_required: false,
       created_at: '2026-12-27T00:00:00.000Z', updated_at: '2026-12-27T00:00:00.000Z',
     });
+    expect(occurrence.sourceOccurrenceDate).toBe('2026-12-27');
     expect(occurrence.reportDeadline).toBe('21:30');
   });
 

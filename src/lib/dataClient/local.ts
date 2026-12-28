@@ -217,7 +217,7 @@ export class LocalDataClient implements DataClient {
     const prefs = await this.getPreferences(userId);
     const tasks = await this.listTasks(userId);
     const existing = localTable.all<TaskOccurrence>(T_OCCURRENCES).filter((o) => o.userId === userId);
-    const existingKey = new Set(existing.map((o) => o.taskId + '|' + o.occurrenceDate));
+    const existingKey = new Set(existing.map((o) => o.taskId + '|' + (o.sourceOccurrenceDate ?? o.occurrenceDate)));
 
     const created: TaskOccurrence[] = [];
     for (const task of tasks) {
@@ -231,6 +231,7 @@ export class LocalDataClient implements DataClient {
           taskId: task.id,
           userId,
           occurrenceDate: d,
+          sourceOccurrenceDate: d,
           reportDeadline: task.recurrence.dailyDueTime ?? null,
           status: 'pending',
           priority: task.priority,
@@ -266,6 +267,12 @@ export class LocalDataClient implements DataClient {
 
     if (patch.reportDeadline !== undefined && patch.reportDeadline !== existing.reportDeadline) {
       throw new Error('Hạn báo cáo của lượt công việc không thể thay đổi sau khi tạo.');
+    }
+    if (
+      patch.sourceOccurrenceDate !== undefined &&
+      patch.sourceOccurrenceDate !== (existing.sourceOccurrenceDate ?? existing.occurrenceDate)
+    ) {
+      throw new Error('Ngày gốc của lượt công việc không thể thay đổi sau khi tạo.');
     }
     if (
       (patch.taskId !== undefined && patch.taskId !== existing.taskId) ||

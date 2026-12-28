@@ -43,6 +43,35 @@ describe('LocalDataClient.ensureAndListOccurrences', () => {
     expect(new Set(first.map((o) => o.id))).toEqual(new Set(second.map((o) => o.id)));
   });
 
+  it('does not regenerate the original date after an occurrence is postponed', async () => {
+    const client = new LocalDataClient();
+    const user = await client.signInOrCreateLocalProfile('Test User');
+    const task = await client.createTask({
+      userId: user.id,
+      title: 'Công việc lặp hằng ngày',
+      description: '',
+      category: '',
+      priority: 'medium',
+      kind: 'daily',
+      recurrence: { kind: 'daily' },
+      notification: { enabled: false },
+      requiresEvidence: false,
+      isArchived: false,
+    });
+    const original = (await client.ensureAndListOccurrences(user.id, today, today))[0];
+    expect(original.sourceOccurrenceDate).toBe(today);
+
+    await client.rescheduleOccurrence(original.id, addDaysISO(today, 1));
+    await client.ensureAndListOccurrences(user.id, today, today);
+    const history = await client.listOccurrenceHistory(user.id, addDaysISO(today, 1), 20);
+    const taskRows = history.filter((row) => row.taskId === task.id);
+
+    expect(taskRows).toHaveLength(1);
+    expect(taskRows[0].id).toBe(original.id);
+    expect(taskRows[0].sourceOccurrenceDate).toBe(today);
+    expect(taskRows[0].occurrenceDate).toBe(addDaysISO(today, 1));
+  });
+
   it('keeps a saved reporting cutoff after the template is edited and after postponement', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-28T12:00:00.000Z')); // 19:00 in Asia/Ho_Chi_Minh

@@ -1040,6 +1040,7 @@ export function occRowToDomain(row: any): TaskOccurrence {
     taskId: row.task_id,
     userId: row.user_id,
     occurrenceDate: row.occurrence_date,
+    sourceOccurrenceDate: row.source_occurrence_date ?? row.occurrence_date,
     reportDeadline: row.report_deadline == null ? null : String(row.report_deadline).slice(0, 5),
     status: row.status,
     priority: row.priority,
