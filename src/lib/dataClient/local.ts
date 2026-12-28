@@ -26,8 +26,8 @@ import type {
   WakeUpLog,
 } from '../../types';
 import { newId } from '../id';
-import { nowISO, compareISODate } from '../dates';
-import { DEFAULT_TIMEZONE } from '../dates';
+import { nowISO, compareISODate, DEFAULT_TIMEZONE, timeHHMMInTimezone, todayISODate } from '../dates';
+import { isReportDeadlineClosed, reportDeadlineMessage } from '../occurrenceStatus';
 import { datesForTask } from '../recurrence';
 import { calcGoalProgressPercent } from '../goalProgress';
 import {
@@ -262,6 +262,26 @@ export class LocalDataClient implements DataClient {
   async updateOccurrence(id: string, patch: Partial<TaskOccurrence>): Promise<TaskOccurrence> {
     const existing = localTable.get<TaskOccurrence>(T_OCCURRENCES, id);
     if (!existing) throw new Error('Không tìm thấy công việc trong ngày này.');
+
+    const reportStatuses = ['completed', 'skipped', 'postponed'];
+    if (
+      patch.status && reportStatuses.includes(patch.status) &&
+      (existing.status === 'pending' || existing.status === 'in_progress')
+    ) {
+      const task = localTable.get<Task>(T_TASKS, existing.taskId);
+      const preferences = await this.getPreferences(existing.userId);
+      const timezone = preferences.timezone || DEFAULT_TIMEZONE;
+      const now = new Date();
+      if (isReportDeadlineClosed(
+        existing.occurrenceDate,
+        todayISODate(timezone),
+        task?.recurrence.dailyDueTime,
+        timeHHMMInTimezone(now, timezone),
+      )) {
+        throw new Error(reportDeadlineMessage(task?.recurrence.dailyDueTime));
+      }
+    }
+
     const next: TaskOccurrence = { ...existing, ...patch, id, updatedAt: nowISO() };
     return localTable.upsert(T_OCCURRENCES, next);
   }
