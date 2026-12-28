@@ -42,12 +42,12 @@ export default function TasksPage() {
   const weekOccs = occurrencesWithTask.filter((o) => o.occurrenceDate >= weekStart && o.occurrenceDate <= weekEnd);
   const unfinishedOccs = occurrencesWithTask.filter((o) => {
     const s = effectiveStatus(o, today, o.task.recurrence.dailyDueTime, nowHHMM);
-    return s === 'pending' || s === 'overdue' || s === 'postponed';
+    return s === 'pending' || s === 'in_progress' || s === 'overdue' || s === 'postponed';
   });
   const historyOccs = useMemo(
     () =>
       occurrencesWithTask
-        .filter((o) => o.status === 'completed' || o.status === 'skipped')
+        .filter((o) => o.status === 'completed' || o.status === 'skipped' || o.status === 'postponed')
         .sort((a, b) => (a.occurrenceDate < b.occurrenceDate ? 1 : -1)),
     [occurrencesWithTask],
   );
