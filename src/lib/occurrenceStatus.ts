@@ -16,7 +16,7 @@ export function isReportDeadlineClosed(
   const dateComparison = compareISODate(occurrenceDate, todayISO);
   if (dateComparison < 0) return true;
   if (dateComparison > 0 || !dailyDueTime || !nowHHMM) return false;
-  if (!/^(?:[01]\\d|2[0-3]):[0-5]\\d$/.test(dailyDueTime)) return false;
+  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(dailyDueTime)) return false;
   return nowHHMM >= dailyDueTime;
 }
 
